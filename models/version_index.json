@@ -252,33 +252,6 @@
       "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_230831_meta.json"
     },
     {
-      "filename": "pretrain_best_epoch2801_20260603_104109.pt",
-      "name": "pretrain_best",
-      "timestamp": "20260603_104109",
-      "epoch": 2801,
-      "val_loss": 0.0046036095461911624,
-      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2801_20260603_104109.pt",
-      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2801_20260603_104109_meta.json"
-    },
-    {
-      "filename": "pretrain_best_epoch2838_20260603_104926.pt",
-      "name": "pretrain_best",
-      "timestamp": "20260603_104926",
-      "epoch": 2838,
-      "val_loss": 0.004600200245881246,
-      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2838_20260603_104926.pt",
-      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2838_20260603_104926_meta.json"
-    },
-    {
-      "filename": "pretrain_best_epoch2851_20260603_105215.pt",
-      "name": "pretrain_best",
-      "timestamp": "20260603_105215",
-      "epoch": 2851,
-      "val_loss": 0.004592505083160682,
-      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2851_20260603_105215.pt",
-      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2851_20260603_105215_meta.json"
-    },
-    {
       "filename": "pretrain_best_epoch2934_20260603_110048.pt",
       "name": "pretrain_best",
       "timestamp": "20260603_110048",
@@ -439,6 +412,33 @@
       "val_loss": 0.004478287398039053,
       "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3219_20260603_114435.pt",
       "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3219_20260603_114435_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3393_20260603_115523.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_115523",
+      "epoch": 3393,
+      "val_loss": 0.004475899040699005,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3393_20260603_115523.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3393_20260603_115523_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3415_20260603_115644.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_115644",
+      "epoch": 3415,
+      "val_loss": 0.004435419163201004,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3415_20260603_115644.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3415_20260603_115644_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3801_20260603_121859.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_121859",
+      "epoch": 3801,
+      "val_loss": 0.004419480825567411,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3801_20260603_121859.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3801_20260603_121859_meta.json"
     }
   ]
 }
