@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hanoi CAE+PINN 供水管网数字孪生系统 V3.0</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <header id="header">
+            <div class="header-title">
+                <h1>Hanoi CAE+PINN 供水管网数字孪生系统</h1>
+                <span class="version">V3.0</span>
+            </div>
+            <div class="header-status">
+                <span id="system-status" class="status-indicator online">系统在线</span>
+            </div>
+        </header>
+
+        <div id="main-content">
+            <aside id="control-panel">
+                <div class="panel-section">
+                    <h3>工况选择</h3>
+                    <select id="scenario-select">
+                        <option value="normal">正常用水工况</option>
+                        <option value="peak">高峰用水工况</option>
+                        <option value="low">低谷用水工况</option>
+                        <option value="leak_node">节点泄漏工况</option>
+                        <option value="leak_pipe">管段泄漏工况</option>
+                    </select>
+                </div>
+
+                <div class="panel-section">
+                    <h3>参数调整</h3>
+                    <div class="param-group">
+                        <label>水库水头 (m)</label>
+                        <input type="range" id="reservoir-head" min="95" max="105" value="100" step="0.5">
+                        <span id="reservoir-head-val">100.0</span>
+                    </div>
+                    <div class="param-group">
+                        <label>需水量倍率</label>
+                        <input type="range" id="demand-multiplier" min="0.3" max="1.5" value="1.0" step="0.1">
+                        <span id="demand-multiplier-val">1.0</span>
+                    </div>
+                    <div class="param-group">
+                        <label>泄漏孔口面积 (cm²)</label>
+                        <input type="range" id="leak-area" min="0" max="100" value="0" step="0.5">
+                        <span id="leak-area-val">0.0</span>
+                    </div>
+                    <div class="param-group">
+                        <label>泄漏相对位置 k</label>
+                        <input type="range" id="leak-position" min="0.05" max="0.95" value="0.5" step="0.05">
+                        <span id="leak-position-val">0.50</span>
+                    </div>
+                    <div class="param-group">
+                        <label>泄漏位置ID</label>
+                        <input type="number" id="leak-location-id" min="0" max="64" value="0" step="1">
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <button id="btn-run-inference" class="btn-primary">运行推理</button>
+                    <button id="btn-detect-anomaly" class="btn-warning">异常检测</button>
+                    <button id="btn-localize-leak" class="btn-danger">漏损定位</button>
+                    <button id="btn-reset-view" class="btn-secondary">复位视角</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>可视化选项</h3>
+                    <div class="toggle-group">
+                        <label><input type="checkbox" id="show-flow-animation" checked> 水流动画</label>
+                    </div>
+                    <div class="toggle-group">
+                        <label><input type="checkbox" id="show-pressure-color" checked> 压力颜色映射</label>
+                    </div>
+                    <div class="toggle-group">
+                        <label><input type="checkbox" id="show-leak-highlight" checked> 泄漏高亮</label>
+                    </div>
+                </div>
+            </aside>
+
+            <div id="scene-container">
+                <div id="tooltip" class="tooltip"></div>
+            </div>
+        </div>
+
+        <footer id="data-panel">
+            <div class="data-section">
+                <h4>推理结果</h4>
+                <div id="inference-results" class="data-grid">
+                    <div class="data-item">
+                        <span class="data-label">推理耗时</span>
+                        <span class="data-value" id="val-inference-time">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">平均节点压力</span>
+                        <span class="data-value" id="val-avg-pressure">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">最小节点压力</span>
+                        <span class="data-value" id="val-min-pressure">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">总管段流量</span>
+                        <span class="data-value" id="val-total-flow">--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="data-section">
+                <h4>异常检测</h4>
+                <div id="anomaly-results" class="data-grid">
+                    <div class="data-item">
+                        <span class="data-label">状态</span>
+                        <span class="data-value" id="val-anomaly-status">正常</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">最大残差</span>
+                        <span class="data-value" id="val-max-residual">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">严重程度</span>
+                        <span class="data-value" id="val-severity">--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="data-section">
+                <h4>漏损定位</h4>
+                <div id="localization-results" class="data-grid">
+                    <div class="data-item">
+                        <span class="data-label">泄漏类型</span>
+                        <span class="data-value" id="val-leak-type">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">泄漏位置</span>
+                        <span class="data-value" id="val-leak-location">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">泄漏面积</span>
+                        <span class="data-value" id="val-leak-area-result">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">置信度</span>
+                        <span class="data-value" id="val-confidence">--</span>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="js/three.min.js"></script>
+    <script src="js/network3d.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

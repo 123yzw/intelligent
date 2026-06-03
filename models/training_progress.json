@@ -1,0 +1,11 @@
+{
+  "1_模型架构": "done",
+  "2_损失函数": "done",
+  "3_数据可用性": "done",
+  "4_预训练": "partial",
+  "4_预train_checkpoint_epoch": 3121,
+  "5_微调": "partial",
+  "5_微调_checkpoint_epoch": 989,
+  "6_模型管理": "done",
+  "7_独立测试集": "fail"
+}

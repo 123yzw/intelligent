@@ -1,0 +1,43 @@
+{
+  "pretrain": {
+    "best_eval_loss": 0.004509092806579752,
+    "best_val_loss": 0.004509092806579752,
+    "eval_split": "val",
+    "head_rmse_m": 0.23220419883728027,
+    "head_mae_m": 0.14547738432884216,
+    "head_mape_pct": 0.14638540148735046,
+    "flow_rmse_Ls": 9.906805120408535,
+    "flow_mae_Ls": 2.626921981573105,
+    "flow_mape_pct": 15.49499225616455,
+    "flow_mape_unfiltered_pct": 39.31943893432617,
+    "r2": 0.9936983585357666,
+    "head_rmse_pass": true,
+    "flow_rmse_pass": false,
+    "r2_pass": false,
+    "head_r2": 0.9937095046043396,
+    "flow_r2": 0.9059692621231079,
+    "converged": false,
+    "used_physical_denorm": true,
+    "monitor_mape_pct": 0.14407002925872803,
+    "non_monitor_mape_pct": 0.14662086963653564,
+    "normal_metrics": {
+      "head_rmse": 0.1690993309020996,
+      "head_mape": 0.12871111929416656,
+      "flow_rmse_Ls": 1.8676064014434814,
+      "flow_mape": 13.084127426147461,
+      "r2": 0.9966048002243042,
+      "count": 7039
+    },
+    "fault_metrics": {
+      "head_rmse": 0.38055211305618286,
+      "head_mape": 0.2098272144794464,
+      "flow_rmse_Ls": 20.926420211791992,
+      "flow_mape": 24.11299705505371,
+      "r2": 0.9836370348930359,
+      "count": 1961
+    },
+    "total_epochs": 3121,
+    "total_time_s": 6835.981120347977
+  },
+  "finetune": {}
+}

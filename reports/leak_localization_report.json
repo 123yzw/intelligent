@@ -1,0 +1,9 @@
+{
+  "num_verified": 4,
+  "location_accuracy": 0.0,
+  "mean_k_error": 0.0,
+  "max_k_error": 0,
+  "mean_area_error_pct": 0.0,
+  "mean_inference_time_ms": 10073.876678943634,
+  "max_inference_time_ms": 32235.387325286865
+}

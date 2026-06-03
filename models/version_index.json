@@ -1,0 +1,444 @@
+{
+  "versions": [
+    {
+      "filename": "pinn_final_20260506_163142.pt",
+      "name": "pinn_final",
+      "timestamp": "20260506_163142",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260506_163142.pt"
+    },
+    {
+      "filename": "pinn_final_20260506_165011.pt",
+      "name": "pinn_final",
+      "timestamp": "20260506_165011",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260506_165011.pt"
+    },
+    {
+      "filename": "pinn_final_20260506_172723.pt",
+      "name": "pinn_final",
+      "timestamp": "20260506_172723",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260506_172723.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_085104.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_085104",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260507_085104.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_090248.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_090248",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260507_090248.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_090404.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_090404",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260507_090404.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_090418.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_090418",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260507_090418.pt"
+    },
+    {
+      "filename": "report_test_epoch5_20260507_090608.pt",
+      "name": "report_test",
+      "timestamp": "20260507_090608",
+      "epoch": 5,
+      "val_loss": 0.1,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\report_test_epoch5_20260507_090608.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_091823.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_091823",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "d:\\PYTHON\\intelligent\\models\\pinn_final_20260507_091823.pt"
+    },
+    {
+      "filename": "pinn_final_20260507_102421.pt",
+      "name": "pinn_final",
+      "timestamp": "20260507_102421",
+      "epoch": null,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pinn_final_20260507_102421.pt"
+    },
+    {
+      "filename": "finetune_best_epoch39_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 39,
+      "val_loss": 0.10148565843701363,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch39_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch39_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch40_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 40,
+      "val_loss": 0.10147285088896751,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch40_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch40_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch41_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 41,
+      "val_loss": 0.10146218910813332,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch41_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch41_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch42_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 42,
+      "val_loss": 0.1014484204351902,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch42_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch42_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch43_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 43,
+      "val_loss": 0.10143271088600159,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch43_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch43_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch44_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 44,
+      "val_loss": 0.10141634196043015,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch44_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch44_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch45_20260519_173314.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_173314",
+      "epoch": 45,
+      "val_loss": 0.10139952227473259,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch45_20260519_173314.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch45_20260519_173314_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch49_20260519_193418.pt",
+      "name": "finetune_best",
+      "timestamp": "20260519_193418",
+      "epoch": 49,
+      "val_loss": 0.11363907530903816,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch49_20260519_193418.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch49_20260519_193418_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch49_20260521_111149.pt",
+      "name": "finetune_best",
+      "timestamp": "20260521_111149",
+      "epoch": 49,
+      "val_loss": 0.11234116926789284,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch49_20260521_111149.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch49_20260521_111149_meta.json"
+    },
+    {
+      "filename": "finetune_best_epoch2049_20260521_173253.pt",
+      "name": "finetune_best",
+      "timestamp": "20260521_173253",
+      "epoch": 2049,
+      "val_loss": 0.14544986933469772,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch2049_20260521_173253.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\finetune_best_epoch2049_20260521_173253_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260529_173225.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260529_173225",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260529_173225.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260529_173225_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260601_103526.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260601_103526",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260601_103526.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260601_103526_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260601_115035.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260601_115035",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260601_115035.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260601_115035_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_091930.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_091930",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_091930.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_091930_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_110935.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_110935",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_110935.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_110935_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_121117.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_121117",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_121117.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_121117_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_133315.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_133315",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_133315.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_133315_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_152749.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_152749",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_152749.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_152749_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260602_230831.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260602_230831",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_230831.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260602_230831_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch2801_20260603_104109.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_104109",
+      "epoch": 2801,
+      "val_loss": 0.0046036095461911624,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2801_20260603_104109.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2801_20260603_104109_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch2838_20260603_104926.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_104926",
+      "epoch": 2838,
+      "val_loss": 0.004600200245881246,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2838_20260603_104926.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2838_20260603_104926_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch2851_20260603_105215.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_105215",
+      "epoch": 2851,
+      "val_loss": 0.004592505083160682,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2851_20260603_105215.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2851_20260603_105215_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch2934_20260603_110048.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_110048",
+      "epoch": 2934,
+      "val_loss": 0.004542377331138899,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2934_20260603_110048.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch2934_20260603_110048_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3066_20260603_111127.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_111127",
+      "epoch": 3066,
+      "val_loss": 0.004536989448954248,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3066_20260603_111127.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3066_20260603_111127_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3085_20260603_111238.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_111238",
+      "epoch": 3085,
+      "val_loss": 0.004509092806579752,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3085_20260603_111238.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3085_20260603_111238_meta.json"
+    },
+    {
+      "filename": "test_acceptance_epoch1_20260603_111648.pt",
+      "name": "test_acceptance",
+      "timestamp": "20260603_111648",
+      "epoch": 1,
+      "val_loss": 0.5,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_acceptance_epoch1_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch2_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 2,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch2_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch2_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch3_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 3,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch3_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch3_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch4_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 4,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch4_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch4_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch5_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 5,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch5_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch5_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch6_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 6,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch6_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch6_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch7_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 7,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch7_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch7_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch8_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 8,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch8_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch8_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch9_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 9,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch9_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch9_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch10_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 10,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch10_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch10_20260603_111648_meta.json"
+    },
+    {
+      "filename": "test_version_limit_epoch11_20260603_111648.pt",
+      "name": "test_version_limit",
+      "timestamp": "20260603_111648",
+      "epoch": 11,
+      "val_loss": null,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch11_20260603_111648.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\test_version_limit_epoch11_20260603_111648_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3163_20260603_114034.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_114034",
+      "epoch": 3163,
+      "val_loss": 0.004496659507923242,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3163_20260603_114034.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3163_20260603_114034_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3189_20260603_114240.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_114240",
+      "epoch": 3189,
+      "val_loss": 0.0044915227077177,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3189_20260603_114240.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3189_20260603_114240_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3203_20260603_114331.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_114331",
+      "epoch": 3203,
+      "val_loss": 0.004489762533921748,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3203_20260603_114331.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3203_20260603_114331_meta.json"
+    },
+    {
+      "filename": "pretrain_best_epoch3219_20260603_114435.pt",
+      "name": "pretrain_best",
+      "timestamp": "20260603_114435",
+      "epoch": 3219,
+      "val_loss": 0.004478287398039053,
+      "filepath": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3219_20260603_114435.pt",
+      "meta_path": "D:\\PYTHON\\intelligent\\models\\pretrain_best_epoch3219_20260603_114435_meta.json"
+    }
+  ]
+}

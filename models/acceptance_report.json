@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-06-03 11:16:50",
+  "total_time_s": 6852.134585857391,
+  "overall_pass": false,
+  "items": {
+    "1_模型架构": true,
+    "2_损失函数": true,
+    "3_数据可用性": true,
+    "4_预训练": false,
+    "6_模型管理": true,
+    "7_独立测试集": false
+  },
+  "checkpoint_status": {
+    "pretrain": 3121,
+    "finetune": -1
+  }
+}

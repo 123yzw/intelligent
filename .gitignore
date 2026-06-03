@@ -1,0 +1,10 @@
+# created by virtualenv automatically
+# 正常python忽略模板，删掉误写的屏蔽代码
+venv/
+.idea/
+__pycache__/
+*.log
+# 屏蔽数据集与模型权重
+data/samples/*.npz
+data/samples/*.bak
+data/samples/checkpoints/*.pkl

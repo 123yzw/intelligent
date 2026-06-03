@@ -1,0 +1,108 @@
+project:
+  name: "Hanoi CAE+PINN 供水管网数字孪生系统"
+  version: "3.0"
+
+network:
+  hanoi_model: "hanoi"          # 管网模型名称：固定用 Hanoi 标准算例
+  required_pressure: 30.0       # 需求压力：正常供水需 ≥30米水头
+  minimum_pressure: 5.0         # 最小允许压力：低于5米断水
+  pressure_exponent: 0.5        # 压力-需求指数（PDD模型用）
+  base_demand: 0.01             # 基础需水量（最低流量）
+  roughness_nominal: 130        # 管道粗糙度 C=130（H-W 公式标准值）
+  roughness_bias_factor: 1.1    # 粗糙度偏差系数（模拟老化管道）
+  monitor_nodes:                # 监测节点（装传感器的节点）
+    - "2"
+    - "5"
+    - "10"
+    - "15"
+    - "20"
+    - "30"
+  leak_k_min: 0.05             # 泄漏位置 k 最小值（管段5%位置）
+  leak_k_max: 0.95             # 泄漏位置 k 最大值（管段95%位置）
+
+simulation:
+  engine: "WNTRSimulator"                # 仿真引擎：用 WNTR（官方标准）
+  demand_model: "PDD"                    # 需求模型：PDD 压力驱动供水量
+  random_seed: 42                        # 随机种子（保证实验可复现）
+  num_normal_samples: 70000              # 正常工况样本：7万
+  num_fault_samples: 20000               # 泄漏故障样本：2万
+  num_test_samples: 10000                # 测试集样本：1万
+  num_finetune_normal: 70                # 微调用正常样本：70
+  num_finetune_fault: 30                 # 微调用故障样本：30
+  demand_range: [ 0.3, 1.5 ]             # 需水量倍数：0.3~1.5倍
+  reservoir_head_range: [ 95.0, 105.0 ]  # 水库水位：95~105米
+  leak_area_range_cm2: [ 0.1, 100.0 ]    # 泄漏孔面积：0.1~100平方厘米
+  num_workers: 4                         # 4线程并行仿真
+  checkpoint_interval: 1000              # 每1000轮保存一次模型
+
+pinn:
+  input_dim: 132          # 输入维度（文档写死）
+  output_dim: 133         # 输出维度（文档写死）
+  hidden_dims: [ 512, 256, 128, 64, 32 ]  # 网络层宽度
+  activation: "tanh"      # 激活函数
+  dropout_rate: 0.1        # 随机失活，防过拟合
+  num_original_nodes: 31  # 原生需水节点数
+  num_leak_nodes: 34      # 泄漏节点数
+  num_total_nodes: 65     # 管网总节点数
+  num_pipes: 68           # 管网总管段数
+  num_original_pipes: 34  # 原生管段数
+
+  alpha_head: 1.0         # 水头损失缩放系数
+  alpha_flow: 50.0        # 流量损失缩放系数（补偿归一化空间梯度偏弱）
+
+  use_physical_flow_loss: false        # 关闭 L/s log 物理项，避免 Train Loss 虚高
+  physical_flow_weight: 0.1          # 若开启物理流量项时的权重
+  physical_flow_warmup_epochs: 500   # 物理流量损失预热轮数
+
+  use_huber_flow_loss: true          # 流量用 Huber，降低大泄漏离群梯度
+  huber_flow_delta: 0.05             # 归一化空间 Huber 阈值
+  fault_node_weight: 1.0              # 故障节点水头损失加权
+  fault_pipe_weight: 2.5              # 故障管段流量损失加权
+  fault_physical_flow_scale: 1.0      # 故障样本物理流量损失不削弱
+
+training:
+  pretrain:
+    learning_rate: 1.0e-4          # 学习率（步长）
+    batch_size: 256                # 每批喂多少数据
+    epochs: 20000                  # 最大训练轮数
+    weight_decay: 1.0e-5           # 权重衰减（防止过拟合）
+    early_stop_patience: 1000      # 早停耐心值
+    cosine_decay_period: 5000      # 余弦退火周期
+    cosine_decay_factor: 0.5       # 余弦退火衰减系数
+    fault_oversample_ratio: 0.35   # 故障样本过采样（接近真实20%故障占比）
+    norm_params_path: "data/samples/norm_params.npz"  # 预处理后自动保存归一化参数
+    lambda_data: 0.5               # 数据损失权重
+    lambda_pde: 0.3                # 物理方程损失权重
+    lambda_bc: 0.15                # 边界条件损失权重
+
+    head_rmse_target_m: 0.5        # 水头 RMSE 目标（米）
+    flow_rmse_target_Ls: 0.2       # 流量 RMSE 目标
+    r2_target: 0.99                # 决定系数目标
+    metric_eval_interval: 100      # 每100轮评估一次精度
+  finetune:
+    # 第二阶段微调
+    learning_rate: 1.0e-5          # 微调学习率（更小）
+    batch_size: 16                 # 小批次精细学习
+    epochs: 5000                   # 5000轮
+    early_stop_patience: 500       # 早停耐心500轮
+    freeze_layers: 3               # 冻结前3层网络
+    lambda_data: 0.7               # 数据损失权重提高
+    lambda_pde: 0.2                # 物理损失降低
+    lambda_bc: 0.1                 # 边界损失降低
+    monitor_mape_target_pct: 2.0   # 监测点 MAPE 目标
+    non_monitor_mape_target_pct: 5.0 # 非监测点 MAPE 目标
+    metric_eval_interval: 100       # 每100轮评估一次
+
+inference:
+  onnx_acceleration: true       # 开启ONNX模型加速
+  max_inference_time_ms: 10     # 最大推理时间：10毫秒
+
+inverse:
+  optimizer: "L-BFGS"             # 优化器：L-BFGS（专业反演算法）
+  max_iterations: 1000            # 最大迭代1000次
+  convergence_threshold: 1.0e-6    # 收敛阈值：小于这个值就算找到泄漏
+  no_improvement_limit: 100        # 100步没变好就停止
+  anomaly_threshold: 0.05          # 异常判定阈值：5%
+  anomaly_consecutive_steps: 3     # 连续3步异常 → 判定漏水
+  lambda_sparse: 0.0001            # 稀疏正则项权重
+  lambda_physics_inv: 0.2          # 反演物理约束权重

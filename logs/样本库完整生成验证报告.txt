@@ -1,0 +1,49 @@
+Hanoi CAE+PINN 样本库完整生成验证报告
+======================================================================
+验证时间: 2026-05-08 19:59:46
+耗时: 27.9s
+通过: 39, 失败: 2
+通过率: 95.1%
+======================================================================
+
+1.1 管网初始化: ✓ PASS 节点=66, 管段=68
+2.x 管段1 k=0.3 A=0.0005: ✓ PASS 泄漏流量=0.016610m³/s, 压力=100.00m, 偏差=0.0000%
+2.x 管段15 k=0.5 A=0.0001: ✓ PASS 泄漏流量=0.003316m³/s, 压力=99.61m, 偏差=0.0000%
+2.x 管段31 k=0.7 A=0.0003: ✓ PASS 泄漏流量=0.009937m³/s, 压力=99.41m, 偏差=0.0000%
+2.x 节点2 A=0.0002: ✓ PASS 泄漏流量=0.006644m³/s, 压力=99.99m, 偏差=0.0000%
+2.x 节点20 A=0.0001: ✓ PASS 泄漏流量=0.003318m³/s, 压力=99.75m, 偏差=0.0000%
+3.1 正常工况采样: ✓ PASS demands=(70, 31)
+3.2 故障工况采样: ✓ PASS demands=(20, 31), 单泄漏约束=True
+3.3 正常工况仿真: ✓ PASS 有效样本=70/70 (100.0%)
+3.4 故障工况仿真: ✓ PASS 有效样本=20/20 (100.0%)
+3.5 样本比例(正常:故障≈7:2): ✓ PASS 正常=0.778(期望0.778), 故障=0.222(期望0.222)
+4.1 样本文件保存: ✓ PASS 
+4.2 node_heads维度: ✓ PASS (90, 66) (66=65Junction+1Reservoir)
+4.3 link_flowrates维度: ✓ PASS (90, 68)
+4.4 demands维度: ✓ PASS (90, 31)
+4.5 leak_location_ids维度: ✓ PASS (90, 65)
+4.6 无NaN/Inf: ✓ PASS 
+5.1 PyTorch Dataset创建: ✓ PASS 大小=90
+5.2 输入维度(132): ✓ PASS torch.Size([90, 132])
+5.3 输出维度(133): ✓ PASS torch.Size([90, 133])
+5.4 输入[0:31]需水量范围: ✓ PASS min=0.000000, max=0.991250
+5.5 输入[131]时间步标识(归一化后=0，零方差列): ✓ PASS 值=0.000000 (归一化前=1.0, 零方差列归一化后=0)
+5.6 归一化参数保存: ✓ PASS 
+6.1 PINN前向推理: ✓ PASS 形状=torch.Size([1, 133])
+6.2 损失函数计算: ✓ PASS loss=1.346397
+6.3 单步反向传播: ✓ PASS loss=2.781384
+7.1 微调样本文件: ✓ PASS ['monitor_heads', 'monitor_pressures', 'demands', 'reservoir_heads', 'leak_location_ids', 'leak_relative_positions', 'leak_areas', 'is_fault', 'node_heads', 'node_pressures', 'link_flowrates', 'leak_demands', 'monitor_node_names']
+7.2 微调输入维度(132): ✓ PASS (100, 132)
+7.3 监测水头维度(6): ✓ PASS (100, 6)
+7.4 FinetuneDataset创建: ✓ PASS 大小=100
+7.5 微调输入维度(132): ✓ PASS torch.Size([132])
+7.6 微调输出维度(6): ✓ PASS torch.Size([6]) (6个监测节点水头)
+7.7 微调→PINN推理: ✓ PASS torch.Size([1, 133])
+7.8 提取监测节点预测水头(6维): ✓ PASS torch.Size([6])
+8.1 模块4正向推理: ✗ FAIL 返回dict, prediction形状=None
+8.2 模块5异常检测初始化: ✓ PASS 
+8.3 模块5泄漏定位初始化: ✓ PASS 
+8.4 异常检测功能: ✗ FAIL 接口签名不匹配: 'demands'
+9.1 动态修改泄漏位置仿真: ✓ PASS 4条管段×3个k值=12种工况全部成功
+9.2 PINN推理替代WNTR仿真: ✓ PASS 输入=torch.Size([1, 132]), 输出=torch.Size([1, 133])
+9.3 反问题泄漏定位接口就绪: ✓ PASS 输入:6个监测节点水头 → 输出:泄漏位置+泄漏面积

@@ -1,0 +1,295 @@
+D:\PYTHON\intelligent\.venv\Scripts\python.exe D:\PYTHON\intelligent\tests\test_full_training_acceptance.py
+╔════════════════════════════════════════════════════════════════════╗
+║  PINN全过程训练验收测试（支持断点续训）                            ║
+║  依据需求文档3.3节验收标准                                         ║
+╚════════════════════════════════════════════════════════════════════╝
+
+  上次训练进度:
+    1_模型架构: done
+    2_损失函数: done
+    3_数据可用性: done
+    4_预训练: partial
+    4_预train_checkpoint_epoch: 14606
+    5_微调: partial
+    5_微调_checkpoint_epoch: 989
+    6_模型管理: done
+    7_独立测试集: fail
+
+======================================================================
+  验收项1：PINN模型架构验证
+======================================================================
+  ✅ PASS | 输入维度=132 (实际=132)
+  ✅ PASS | 输出维度=133 (实际=133)
+  ✅ PASS | 隐藏层结构[512,256,128,64,32] (实际=[512, 256, 128, 64, 32])
+  ✅ PASS | 激活函数=Tanh (实际=tanh)
+  ✅ PASS | Dropout=0.1 (实际=0.1)
+  ✅ PASS | 前向传播输出维度(B,133) (实际=torch.Size([4, 133]))
+  ℹ️  模型参数量: 总计=421,605, 可训练=421,605
+  ✅ PASS | 残差连接已实现 (投影层数=4)
+  ✅ PASS | freeze_layers功能正常 (冻结3层时10个参数不可训练)
+  ✅ PASS | 拓扑节点数=65 (实际=65)
+  ✅ PASS | 拓扑管段数=68 (实际=68)
+
+======================================================================
+  验收项2：复合损失函数验证
+======================================================================
+  ✅ PASS | 预训练λ_data=0.5 (实际=0.5)
+  ✅ PASS | 预训练λ_pde=0.3 (实际=0.3)
+  ✅ PASS | 预训练λ_bc=0.15 (实际=0.15)
+  ✅ PASS | 微调λ_data=0.7 (实际=0.7)
+  ✅ PASS | 微调λ_pde=0.2 (实际=0.2)
+  ✅ PASS | 微调λ_bc=0.1 (实际=0.1)
+  ✅ PASS | L_mass权重=0.3 (实际=0.3)
+  ✅ PASS | L_energy权重=0.3 (实际=0.3)
+  ✅ PASS | L_leak权重=0.2 (实际=0.2)
+  ✅ PASS | 损失函数梯度传播正常 (梯度范数=4911.626953)
+  ✅ PASS | L_data ≥ 0 (实际=147.388763)
+  ✅ PASS | L_physics ≥ 0 (实际=16337.563477)
+  ✅ PASS | L_bc ≥ 0 (实际=0.579718)
+  ✅ PASS | L_mass ≥ 0 (实际=3.701703)
+  ✅ PASS | L_energy ≥ 0 (实际=54452.671875)
+  ✅ PASS | L_leak ≥ 0 (实际=3.256821)
+  ✅ PASS | L_total ≥ 0 (实际=4975.050293)
+  ✅ PASS | k=0时能量守恒残差非零(k替换为0.5) (L_energy=9208.117188)
+  ✅ PASS | 预训练损失权重λ(0.5/0.3/0.15) (data=0.5,pde=0.3,bc=0.15)
+  ✅ PASS | alpha_flow已配置 (实际=30.0)
+  ✅ PASS | pinn.use_physical_flow_loss可配置 (use_physical_flow_loss=True)
+
+======================================================================
+  验收项3：训练数据可用性验证
+======================================================================
+  ✅ PASS | 预训练样本文件存在 (D:\PYTHON\intelligent\data\samples\train_samples.npz)
+  ✅ PASS | 预训练样本数≥90000 (实际=90000(正常69999+故障20001))
+  ✅ PASS | 包含is_fault字段
+  ✅ PASS | 独立测试集文件存在 (D:\PYTHON\intelligent\data\samples\test_samples.npz)
+  ✅ PASS | 独立测试集≥10000 (实际=10000)
+  ✅ PASS | 微调样本文件存在 (D:\PYTHON\intelligent\data\finetune\finetune_samples.npz)
+  ✅ PASS | 微调样本数≥100 (实际=100)
+  ✅ PASS | 归一化参数文件存在 (D:\PYTHON\intelligent\data\samples\norm_params.npz)
+  ✅ PASS | 归一化参数包含output_min/max
+  ✅ PASS | output_min维度=133 (实际=(1, 133))
+
+======================================================================
+  验收项4：第一阶段预训练验证
+======================================================================
+
+──────────────────────────────────────────────────────────────────────
+  4.1 数据预处理
+──────────────────────────────────────────────────────────────────────
+  ✅ PASS | 预处理后训练样本数≥81000 (实际=90000)
+  ✅ PASS | 预处理后输入维度=132 (实际=132)
+  ✅ PASS | 预处理后输出维度=133 (实际=133)
+  ✅ PASS | 预处理包含归一化参数(output_min/max)
+
+──────────────────────────────────────────────────────────────────────
+  4.2 训练器初始化
+──────────────────────────────────────────────────────────────────────
+  GPU训练: NVIDIA GeForce RTX 3060 Laptop GPU
+  GPU显存: 6.0GB
+  ✅ PASS | 预训练学习率=1e-4 (实际=0.0001)
+  ✅ PASS | 预训练batch_size=256 (实际=256)
+  ✅ PASS | 预训练总轮次=20000 (实际=20000)
+  ✅ PASS | 早停耐心=1000 (实际=1000)
+  ✅ PASS | L2权重衰减=1e-5 (实际=1e-05)
+
+──────────────────────────────────────────────────────────────────────
+  4.3 执行预训练
+──────────────────────────────────────────────────────────────────────
+  未检测到预训练checkpoint，从头开始训练
+  开始预训练（可能需要较长时间，中断后可再次运行继续）...
+  归一化参数已传递给损失函数
+  故障过采样: 正常62960组, 故障18040组, 批次内≈70.0%
+======================================================================
+开始预训练（第一阶段）
+  设备：cuda
+  训练集：81000，验证集：9000
+  优化器：Adam (lr=0.0001, weight_decay=1e-05)
+  学习率调度：余弦退火 (T_max=5000, eta_min=5e-05)
+  批次大小：256，总轮次：20000
+  起始轮次：0，早停耐心：1000轮（基于val_loss）
+  损失权重: λ_data=0.5, λ_pde=0.3, λ_bc=0.15 | α_head=1.0, α_flow=30.0, 物理流量损失=True
+  验收目标：水头RMSE≤0.5m, 流量RMSE≤0.2L/s, R²≥0.99
+  断点续训：否
+======================================================================
+Epoch 100/20000 | Train: 0.619875 | Val: 1.659224 | Data: 1.2126 | PDE: 0.0426 | BC: 0.0052 | LR: 1.00e-04 | Time: 907.1s
+Epoch 200/20000 | Train: 1.015190 | Val: 1.553465 | Data: 2.0004 | PDE: 0.0471 | BC: 0.0056 | LR: 9.98e-05 | Time: 1779.3s
+  [精度] Head RMSE: 0.5246m | Flow RMSE: 9.9218L/s
+         Head R²: 0.967888 | Flow R²: 0.905685 | 综合R²: 0.967880
+         验收: 未达标 | Val_loss: 1.553465
+         正常工况(7039组): Head RMSE=0.5029m, Flow RMSE=1.4240L/s
+         故障工况(1961组): Head RMSE=0.5962m, Flow RMSE=21.0836L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=199)
+Epoch 300/20000 | Train: 1.396358 | Val: 1.541052 | Data: 2.7629 | PDE: 0.0469 | BC: 0.0057 | LR: 9.96e-05 | Time: 2427.5s
+Epoch 400/20000 | Train: 1.818913 | Val: 1.536948 | Data: 3.6078 | PDE: 0.0472 | BC: 0.0057 | LR: 9.92e-05 | Time: 2806.0s
+  [精度] Head RMSE: 0.6022m | Flow RMSE: 10.1764L/s
+         Head R²: 0.957692 | Flow R²: 0.900782 | 综合R²: 0.957684
+         验收: 未达标 | Val_loss: 1.536948
+         正常工况(7039组): Head RMSE=0.5896m, Flow RMSE=1.3459L/s
+         故障工况(1961组): Head RMSE=0.6454m, Flow RMSE=21.6513L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=399)
+Epoch 500/20000 | Train: 2.224157 | Val: 1.520224 | Data: 4.4181 | PDE: 0.0475 | BC: 0.0058 | LR: 9.88e-05 | Time: 3760.5s
+Epoch 600/20000 | Train: 2.204024 | Val: 1.523838 | Data: 4.3779 | PDE: 0.0474 | BC: 0.0058 | LR: 9.82e-05 | Time: 4999.5s
+  [精度] Head RMSE: 0.6531m | Flow RMSE: 10.3966L/s
+         Head R²: 0.950244 | Flow R²: 0.896442 | 综合R²: 0.950237
+         验收: 未达标 | Val_loss: 1.523838
+         正常工况(7039组): Head RMSE=0.6433m, Flow RMSE=1.3019L/s
+         故障工况(1961组): Head RMSE=0.6869m, Flow RMSE=22.1358L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=599)
+
+Epoch 700/20000 | Train: 2.190106 | Val: 1.510772 | Data: 4.3503 | PDE: 0.0468 | BC: 0.0060 | LR: 9.76e-05 | Time: 5666.2s
+Epoch 800/20000 | Train: 2.178815 | Val: 1.528639 | Data: 4.3278 | PDE: 0.0465 | BC: 0.0064 | LR: 9.69e-05 | Time: 6313.8s
+  [精度] Head RMSE: 0.6939m | Flow RMSE: 10.4417L/s
+         Head R²: 0.943824 | Flow R²: 0.895542 | 综合R²: 0.943818
+         验收: 未达标 | Val_loss: 1.528639
+         正常工况(7039组): Head RMSE=0.6864m, Flow RMSE=1.3276L/s
+         故障工况(1961组): Head RMSE=0.7202m, Flow RMSE=22.2274L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=799)
+Epoch 900/20000 | Train: 2.164747 | Val: 1.500222 | Data: 4.2999 | PDE: 0.0462 | BC: 0.0062 | LR: 9.61e-05 | Time: 6745.6s
+Epoch 1000/20000 | Train: 2.160663 | Val: 1.502474 | Data: 4.2919 | PDE: 0.0459 | BC: 0.0062 | LR: 9.52e-05 | Time: 7186.7s
+  [精度] Head RMSE: 0.7208m | Flow RMSE: 10.0652L/s
+         Head R²: 0.939386 | Flow R²: 0.902938 | 综合R²: 0.939381
+         验收: 未达标 | Val_loss: 1.502474
+         正常工况(7039组): Head RMSE=0.7136m, Flow RMSE=1.3575L/s
+         故障工况(1961组): Head RMSE=0.7461m, Flow RMSE=21.4089L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=999)
+Epoch 1100/20000 | Train: 2.147883 | Val: 1.564307 | Data: 4.2664 | PDE: 0.0457 | BC: 0.0064 | LR: 9.43e-05 | Time: 12256.6s
+Epoch 1200/20000 | Train: 2.143504 | Val: 1.521163 | Data: 4.2580 | PDE: 0.0451 | BC: 0.0064 | LR: 9.32e-05 | Time: 13482.7s
+  [精度] Head RMSE: 0.7131m | Flow RMSE: 9.9760L/s
+         Head R²: 0.940677 | Flow R²: 0.904651 | 综合R²: 0.940672
+         验收: 未达标 | Val_loss: 1.521163
+         正常工况(7039组): Head RMSE=0.7078m, Flow RMSE=1.3254L/s
+         故障工况(1961组): Head RMSE=0.7316m, Flow RMSE=21.2237L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=1199)
+Epoch 1300/20000 | Train: 2.142471 | Val: 1.491261 | Data: 4.2560 | PDE: 0.0451 | BC: 0.0063 | LR: 9.21e-05 | Time: 15087.1s
+Epoch 1400/20000 | Train: 2.135215 | Val: 1.494448 | Data: 4.2418 | PDE: 0.0446 | BC: 0.0063 | LR: 9.09e-05 | Time: 16593.6s
+  [精度] Head RMSE: 0.7371m | Flow RMSE: 9.8328L/s
+         Head R²: 0.936608 | Flow R²: 0.907369 | 综合R²: 0.936604
+         验收: 未达标 | Val_loss: 1.494448
+         正常工况(7039组): Head RMSE=0.7358m, Flow RMSE=1.2251L/s
+         故障工况(1961组): Head RMSE=0.7421m, Flow RMSE=20.9367L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=1399)
+Epoch 1500/20000 | Train: 2.134752 | Val: 1.486314 | Data: 4.2411 | PDE: 0.0441 | BC: 0.0064 | LR: 8.97e-05 | Time: 17741.1s
+Epoch 1600/20000 | Train: 2.128786 | Val: 1.521554 | Data: 4.2292 | PDE: 0.0442 | BC: 0.0063 | LR: 8.84e-05 | Time: 19051.1s
+  [精度] Head RMSE: 0.7841m | Flow RMSE: 9.8354L/s
+         Head R²: 0.928273 | Flow R²: 0.907320 | 综合R²: 0.928270
+         验收: 未达标 | Val_loss: 1.521554
+         正常工况(7039组): Head RMSE=0.7849m, Flow RMSE=1.3288L/s
+         故障工况(1961组): Head RMSE=0.7812m, Flow RMSE=20.9195L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=1599)
+Epoch 1700/20000 | Train: 2.119386 | Val: 1.510609 | Data: 4.2107 | PDE: 0.0436 | BC: 0.0064 | LR: 8.70e-05 | Time: 20340.0s
+Epoch 1800/20000 | Train: 2.120323 | Val: 1.525297 | Data: 4.2125 | PDE: 0.0437 | BC: 0.0064 | LR: 8.56e-05 | Time: 21544.6s
+  [精度] Head RMSE: 0.7799m | Flow RMSE: 9.6920L/s
+         Head R²: 0.929042 | Flow R²: 0.910003 | 综合R²: 0.929039
+         验收: 未达标 | Val_loss: 1.525297
+         正常工况(7039组): Head RMSE=0.7813m, Flow RMSE=1.4023L/s
+         故障工况(1961组): Head RMSE=0.7749m, Flow RMSE=20.5926L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=1799)
+Epoch 1900/20000 | Train: 2.111161 | Val: 1.525578 | Data: 4.1943 | PDE: 0.0435 | BC: 0.0064 | LR: 8.42e-05 | Time: 22836.7s
+Epoch 2000/20000 | Train: 2.101551 | Val: 1.512452 | Data: 4.1753 | PDE: 0.0432 | BC: 0.0063 | LR: 8.27e-05 | Time: 24021.4s
+  [精度] Head RMSE: 0.7857m | Flow RMSE: 9.5465L/s
+         Head R²: 0.927976 | Flow R²: 0.912684 | 综合R²: 0.927974
+         验收: 未达标 | Val_loss: 1.512452
+         正常工况(7039组): Head RMSE=0.7872m, Flow RMSE=1.3791L/s
+         故障工况(1961组): Head RMSE=0.7803m, Flow RMSE=20.2841L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=1999)
+Epoch 2100/20000 | Train: 2.102706 | Val: 1.538981 | Data: 4.1776 | PDE: 0.0432 | BC: 0.0065 | LR: 8.12e-05 | Time: 25156.1s
+Epoch 2200/20000 | Train: 2.100430 | Val: 1.544874 | Data: 4.1731 | PDE: 0.0431 | BC: 0.0064 | LR: 7.97e-05 | Time: 26479.3s
+  [精度] Head RMSE: 0.7945m | Flow RMSE: 9.4338L/s
+         Head R²: 0.926348 | Flow R²: 0.914734 | 综合R²: 0.926347
+         验收: 未达标 | Val_loss: 1.544874
+         正常工况(7039组): Head RMSE=0.7994m, Flow RMSE=1.5629L/s
+         故障工况(1961组): Head RMSE=0.7769m, Flow RMSE=19.9921L/s
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=2199)
+早停触发：val损失连续1000轮无下降
+  Checkpoint已保存: D:\PYTHON\intelligent\models\checkpoints\pretrain_checkpoint.pt (epoch=2293)
+
+======================================================================
+预训练完成
+  总耗时：27559.2s，最佳val损失：1.466305
+  ═══ 核心指标 ═══
+  节点水头: RMSE=0.7552m | MAE=0.5324m | MAPE=0.53% (≤0.5m: FAIL)
+  管段流量: RMSE=9.8000L/s | MAE=2.1707L/s | MAPE=8.47% (≤0.2L/s: FAIL)
+  决定系数 R²(综合): 0.933456 | Head R²: 0.933459 | Flow R²: 0.907985
+  验收总评: 未达标 (R²: FAIL)
+  ═══ 分项指标 ═══
+  监测节点MAPE: 0.53% | 非监测节点MAPE: 0.53% | 管段流量MAPE: 20.44%
+  正常工况(7039组): Head RMSE=0.7520m, Flow RMSE=1.1994L/s, R²=0.932868
+  故障工况(1961组): Head RMSE=0.7668m, Flow RMSE=20.8714L/s, R²=0.933728
+======================================================================
+  预训练耗时: 27563.3s
+
+──────────────────────────────────────────────────────────────────────
+  4.4 预训练精度验收
+──────────────────────────────────────────────────────────────────────
+  归一化状态: 已反归一化(物理单位)
+
+  ═══ 核心指标 ═══
+  节点水头: RMSE=0.7552m, MAPE=0.53%
+  管段流量: RMSE=9.8000L/s, MAPE=8.47%
+  决定系数: R²=0.933456
+  ❌ FAIL | 节点水头RMSE≤0.5m (实际=0.7552m)
+  ❌ FAIL | 管段流量RMSE≤0.2L/s (实际=9.8000L/s)
+  ❌ FAIL | 决定系数R²≥0.99 (实际=0.933456)
+
+  ═══ 分项指标 ═══
+  正常工况(7039组): Head MAPE=0.53%, Flow MAPE=6.63%
+  ✅ PASS | 正常工况水头相对误差≤3% (实际=0.53%)
+  ❌ FAIL | 正常工况流量相对误差≤3% (实际=6.63%)
+  故障工况(1961组): Head MAPE=0.53%, Flow MAPE=15.01%
+  ✅ PASS | 故障工况水头相对误差≤5% (实际=0.53%)
+  ❌ FAIL | 故障工况流量相对误差≤5% (实际=15.01%)
+
+======================================================================
+  验收项6：模型管理功能验证
+======================================================================
+  ✅ PASS | 模型保存功能正常 (D:\PYTHON\intelligent\models\test_acceptance_epoch1_20260602_230831.pt)
+  ✅ PASS | 模型加载功能正常(weights_only=True)
+  ✅ PASS | 元数据JSON包含config
+  ✅ PASS | 元数据JSON包含epoch
+  ✅ PASS | 版本管理功能正常 (版本数=10)
+  ✅ PASS | 版本数量限制≤10 (实际=10)
+ONNX导出成功: D:\PYTHON\intelligent\models\test_acceptance.onnx
+  ONNX vs PyTorch 最大差异: 0.00000006
+  ✅ PASS | ONNX导出功能正常 (D:\PYTHON\intelligent\models\test_acceptance.onnx)
+  ✅ PASS | ONNX推理一致性(max_diff<1e-4) (max_diff=0.00000007)
+  ✅ PASS | 损失曲线可视化功能正常 (D:\PYTHON\intelligent\models\pretrain_loss_curves.png)
+  ✅ PASS | 精度报告生成功能正常 (D:\PYTHON\intelligent\models\accuracy_report.json)
+
+======================================================================
+  验收项7：独立测试集最终验证
+======================================================================
+  独立测试集样本数: 10000（使用训练集归一化参数）
+
+  ═══ 独立测试集指标 ═══
+  节点水头: RMSE=1.8398m, MAPE=1.40%
+  管段流量: RMSE=17.2300L/s, MAPE=65.94%
+  决定系数: R²=0.598223
+  正常工况(7778组): Head MAPE=1.38%, Flow MAPE=68.01%
+  ✅ PASS | 测试集正常工况水头≤3% (实际=1.38%)
+  ❌ FAIL | 测试集正常工况流量≤3% (实际=68.01%)
+  故障工况(2222组): Head MAPE=1.48%, Flow MAPE=58.71%
+  ✅ PASS | 测试集故障工况水头≤5% (实际=1.48%)
+  ❌ FAIL | 测试集故障工况流量≤5% (实际=58.71%)
+
+======================================================================
+  最终验收报告
+======================================================================
+  ✅ PASS | 1_模型架构
+  ✅ PASS | 2_损失函数
+  ✅ PASS | 3_数据可用性
+  ❌ FAIL | 4_预训练
+  ✅ PASS | 6_模型管理
+  ❌ FAIL | 7_独立测试集
+
+  总耗时: 27570.3s
+  最终结论: ❌ 存在未通过项
+
+  💡 提示：训练中断后可再次运行此脚本，将自动从checkpoint恢复
+     python tests/test_full_training_acceptance.py
+  如需从指定阶段开始：
+     python tests/test_full_training_acceptance.py --from-stage 4
+  如需强制从头开始：
+     python tests/test_full_training_acceptance.py --fresh
+  验收报告已保存: D:\PYTHON\intelligent\models\acceptance_report.json
+
+进程已结束，退出代码为 0

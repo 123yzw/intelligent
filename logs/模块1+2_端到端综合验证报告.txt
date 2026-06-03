@@ -1,0 +1,69 @@
+Hanoi CAE+PINN 模块1+模块2 端到端综合验证报告
+======================================================================
+验证时间: 2026-05-08 19:47:15
+耗时: 34.4s
+通过: 61, 失败: 0
+通过率: 100.0%
+======================================================================
+
+[M1] 加载原生Hanoi管网: ✓ PASS 管段=34(期望34), Junction=31(期望31), 水库=1(期望1)
+[M1] EPA官方参数匹配: ✓ PASS 34条管段参数全部匹配
+[M1] 节点基准需水量0.01m³/s: ✓ PASS 
+[M1] 水库水头100m: ✓ PASS 
+[M1] 扩展固定拓扑管网构建: ✓ PASS Junction=65(期望65), 水库=1(期望1), 管段=68(期望68)
+[M1] 候选泄漏节点base_demand=0: ✓ PASS 
+[M1] 拆分管段长度守恒(L_left+L_right=L_original): ✓ PASS 
+[M1] 拆分管段管径/糙率与原管段一致: ✓ PASS 
+[M1] 水力一致性验证(无泄漏,k多值): ✓ PASS 阈值≤0.01%, 结果={'passed': True, 'threshold_pct': 0.01, 'results_by_k': [{'k': 0.5, 'passed': np.True_, 'max_pressure_diff_pct': 6.246162037962899e-06, 'max_flow_diff_pct': 0.0049598701481692155, 'pressure_details': {}, 'flow_details': {'15': {'original': 0.0012039653656846752, 'extended': 0.0012039056505659083, 'relative_diff_pct': 0.0049598701481692155}, '31': {'original': 0.0012918097551251752, 'extended': 0.001291838734165467, 'relative_diff_pct': 0.0022432900956814677}}}, {'k': 0.2, 'passed': np.True_, 'max_pressure_diff_pct': 5.152310010965992e-06, 'max_flow_diff_pct': 0.00408897053707944, 'pressure_details': {}, 'flow_details': {'15': {'original': 0.0012039653656846752, 'extended': 0.0012039161358955957, 'relative_diff_pct': 0.00408897053707944}, '31': {'original': 0.0012918097551251752, 'extended': 0.0012918336602250082, 'relative_diff_pct': 0.001850512410064046}}}, {'k': 0.8, 'passed': np.True_, 'max_pressure_diff_pct': 5.152309996688517e-06, 'max_flow_diff_pct': 0.004088970513539689, 'pressure_details': {}, 'flow_details': {'15': {'original': 0.0012039653656846752, 'extended': 0.0012039161358958792, 'relative_diff_pct': 0.004088970513539689}, '31': {'original': 0.0012918097551251752, 'extended': 0.0012918336602244643, 'relative_diff_pct': 0.0018505123679652918}}}, {'k': 0.05, 'passed': np.True_, 'max_pressure_diff_pct': 2.9903611953833135e-06, 'max_flow_diff_pct': 0.002373182299078322, 'pressure_details': {}, 'flow_details': {'15': {'original': 0.0012039653656846752, 'extended': 0.0012039367933917298, 'relative_diff_pct': 0.002373182299078322}, '31': {'original': 0.0012918097551251752, 'extended': 0.001291823629693218, 'relative_diff_pct': 0.0010740411262431266}}}, {'k': 0.95, 'passed': np.True_, 'max_pressure_diff_pct': 2.9903611953833135e-06, 'max_flow_diff_pct': 0.0023731822603016706, 'pressure_details': {}, 'flow_details': {'15': {'original': 0.0012039653656846752, 'extended': 0.0012039367933921966, 'relative_diff_pct': 0.0023731822603016706}, '31': {'original': 0.0012918097551251752, 'extended': 0.0012918236296934425, 'relative_diff_pct': 0.001074041143616416}}}], 'num_junctions': 65, 'num_reservoirs': 1, 'num_pipes': 68}
+[M1] set_leak_position(k=0.3)动态修改: ✓ PASS L_left=30.00, L_right=70.00, L_orig=100.00
+[M1] set_leak_position(k=0.8)动态修改: ✓ PASS 
+[M1] add_leak添加泄漏: ✓ PASS 
+[M1] remove_all_leaks移除泄漏: ✓ PASS 
+[M1] set_node_demands设置需水量: ✓ PASS 
+[M1] set_roughness_bias(1.1)糙率偏差: ✓ PASS 130→143
+[M1] validate_topology拓扑校验: ✓ PASS errors=0, warnings=0
+[M1] export_to_inp导出INP: ✓ PASS 
+[M1] save_model/load_model Pickle序列化: ✓ PASS 
+[M1] 节点级PDD参数自定义+重置: ✓ PASS 
+[M2] 稳态仿真(正常工况): ✓ PASS 节点数=66
+[M2] H-W水头损失+泄漏流量公式验证(偏差≤0.1%): ✓ PASS H-W偏差=0.0269%, 泄漏偏差=0.0000%
+[M2] PDD三段式公式验证(偏差≤0.1%): ✓ PASS 最大偏差=0.0000%
+[M2] 节点质量守恒验证(残差≤1e-4): ✓ PASS 最大残差=6.25e-17
+[M2] 泄漏模型验证(节点泄漏,偏差≤0.1%): ✓ PASS WNTR泄漏=0.003322, 手动计算=0.003322, 偏差=0.0000%
+[M2] 泄漏模型验证(管段中间泄漏,偏差≤0.1%): ✓ PASS 偏差=0.0000%
+[M2] LHS正常工况采样: ✓ PASS demands=(100, 31), leak_area全0=True
+[M2] LHS故障工况采样(单泄漏点约束): ✓ PASS 违反数=0
+[M2] LHS采样可复现性: ✓ PASS 
+[M2] LHS采样均匀性: ✓ PASS 均匀度评分=0.9971
+[M2] LHS采样覆盖率: ✓ PASS 泄漏位置覆盖=100.0%
+[M2] 小规模批量仿真(正常): ✓ PASS 有效样本=20/20
+[M2] 小规模批量仿真(故障): ✓ PASS 有效样本=10/10
+[M2] 仿真结果维度验证: ✓ PASS node_head=66(期望66), link_flowrate=68(期望68)
+[M2] 泄漏位置动态修改仿真(k=0.2/0.5/0.8): ✓ PASS 
+[M2] 微调样本生成(100组): ✓ PASS 实际生成=100组
+[M2] 微调样本比例(正常70:故障30): ✓ PASS 正常=70, 故障=30
+[M2] 微调样本包含6个监测节点数据: ✓ PASS 
+[IF] PINN模型输入132维→输出133维: ✓ PASS 输入=torch.Size([4, 132]), 输出=torch.Size([4, 133])
+[IF] 关联矩阵维度(65×68): ✓ PASS 形状=(65, 68)
+[IF] PINN损失函数前向传播: ✓ PASS total_loss=8405.268555
+[IF] 预处理器输入构建(132维): ✓ PASS 形状=(10, 132)
+[IF] 预处理器输出构建(133维): ✓ PASS 形状=(10, 133)
+[IF] 输入布局[0:31]需水量+[31:96]泄漏面积+[96:130]k+[130]水头+[131]时间步: ✓ PASS 
+[IF] 输出布局[0:65]节点水头+[65:133]管段流量: ✓ PASS 节点水头=(10, 65), 管段流量=(10, 68)
+[IF] 微调样本输入维度(132): ✓ PASS 形状=(100, 132)
+[IF] 微调样本监测水头维度(6): ✓ PASS 形状=(100, 6)
+[IF] 反问题模块(异常检测+泄漏定位)初始化: ✓ PASS 
+[IF] 完整数据流:采样→仿真→预处理→PyTorch Dataset: ✓ PASS Dataset大小=5, 输入维度=torch.Size([5, 132]), 输出维度=torch.Size([5, 133])
+[IF] 完整数据流:Dataset→PINN前向推理: ✓ PASS 预测形状=torch.Size([1, 133])
+[DYN] 管段1 k=0.2 泄漏仿真: ✓ PASS 泄漏流量=0.016610m³/s, 压力=100.00m, 偏差=0.000%
+[DYN] 管段1 k=0.5 泄漏仿真: ✓ PASS 泄漏流量=0.016610m³/s, 压力=99.99m, 偏差=0.000%
+[DYN] 管段1 k=0.8 泄漏仿真: ✓ PASS 泄漏流量=0.016609m³/s, 压力=99.99m, 偏差=0.000%
+[DYN] 管段2 k=0.2 泄漏仿真: ✓ PASS 泄漏流量=0.016606m³/s, 压力=99.95m, 偏差=0.000%
+[DYN] 管段2 k=0.5 泄漏仿真: ✓ PASS 泄漏流量=0.016601m³/s, 压力=99.89m, 偏差=0.000%
+[DYN] 管段2 k=0.8 泄漏仿真: ✓ PASS 泄漏流量=0.016596m³/s, 压力=99.83m, 偏差=0.000%
+[DYN] 管段3 k=0.2 泄漏仿真: ✓ PASS 泄漏流量=0.016593m³/s, 压力=99.79m, 偏差=0.000%
+[DYN] 管段3 k=0.5 泄漏仿真: ✓ PASS 泄漏流量=0.016592m³/s, 压力=99.78m, 偏差=0.000%
+[DYN] 管段3 k=0.8 泄漏仿真: ✓ PASS 泄漏流量=0.016591m³/s, 压力=99.77m, 偏差=0.000%
+[DYN] 节点2泄漏仿真: ✓ PASS 泄漏流量=0.003322m³/s, 压力=99.99m
+[DYN] 节点10泄漏仿真: ✓ PASS 泄漏流量=0.003317m³/s, 压力=99.70m
+[DYN] 节点20泄漏仿真: ✓ PASS 泄漏流量=0.003318m³/s, 压力=99.75m
