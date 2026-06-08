@@ -36,66 +36,101 @@ simulation:
   checkpoint_interval: 1000              # 每1000轮保存一次模型
 
 pinn:
-  input_dim: 132          # 输入维度（文档写死）
-  output_dim: 133         # 输出维度（文档写死）
-  hidden_dims: [ 512, 256, 128, 64, 32 ]  # 网络层宽度
+  input_dim: 132          # 网络输入维度
+  output_dim: 133         # 网络输出维度
+  hidden_dims: [ 512, 256, 128, 64, 32 ]  # 隐藏层神经元数
   activation: "tanh"      # 激活函数
-  dropout_rate: 0.1        # 随机失活，防过拟合
-  num_original_nodes: 31  # 原生需水节点数
+  dropout_rate: 0.1       # 随机失活，防过拟合
+  num_original_nodes: 31  # 基础需水节点数
   num_leak_nodes: 34      # 泄漏节点数
   num_total_nodes: 65     # 管网总节点数
   num_pipes: 68           # 管网总管段数
-  num_original_pipes: 34  # 原生管段数
+  num_original_pipes: 34  # 基础管段数
 
-  alpha_head: 1.0         # 水头损失缩放系数
-  alpha_flow: 50.0        # 流量损失缩放系数（补偿归一化空间梯度偏弱）
+  alpha_head: 1.0         # 水头损失权重
+  alpha_flow: 50.0        # 流量损失权重，强化流量拟合
 
-  use_physical_flow_loss: false        # 关闭 L/s log 物理项，避免 Train Loss 虚高
-  physical_flow_weight: 0.1          # 若开启物理流量项时的权重
-  physical_flow_warmup_epochs: 500   # 物理流量损失预热轮数
+  use_physical_flow_loss: false      # 关闭旧版流量物理损失，避免验证损失虚高
+  physical_flow_weight: 0.1         # 旧版物理损失权重（无效）
+  physical_flow_warmup_epochs: 500  # 旧版损失预热轮次（无效）
 
-  use_huber_flow_loss: true          # 流量用 Huber，降低大泄漏离群梯度
-  huber_flow_delta: 0.05             # 归一化空间 Huber 阈值
-  fault_node_weight: 1.0              # 故障节点水头损失加权
-  fault_pipe_weight: 2.5              # 故障管段流量损失加权
-  fault_physical_flow_scale: 1.0      # 故障样本物理流量损失不削弱
+  use_flow_log_physical_loss: true   # 启用对数形式流量物理损失
+  flow_log_physical_weight: 0.12    # 对数物理损失权重
+  flow_log_scale_Ls: 2.0            # 流量损失尺度基准
+  fault_log_physical_scale: 0.6     # 故障样本物理损失缩放系数
+
+  use_huber_flow_loss: true          # 正常流量使用Huber损失
+  huber_flow_delta: 0.05             # Huber损失截断阈值
+  use_mse_flow_for_fault: true       # 故障流量改用MSE，防止梯度饱和
+
+  fault_node_weight: 1.0             # 泄漏节点基础权重
+  fault_pipe_weight: 4.0             # 漏点邻接管段加权
+  fault_pipe_non_leak_weight: 0.2    # 故障样本无关管段降权
+  fault_physical_flow_scale: 1.0     # 故障管物理损失系数
 
 training:
   pretrain:
-    learning_rate: 1.0e-4          # 学习率（步长）
-    batch_size: 256                # 每批喂多少数据
+    learning_rate: 1.0e-4          # 预训练学习率
+    batch_size: 256                # 批次大小
     epochs: 20000                  # 最大训练轮数
-    weight_decay: 1.0e-5           # 权重衰减（防止过拟合）
-    early_stop_patience: 1000      # 早停耐心值
-    cosine_decay_period: 5000      # 余弦退火周期
-    cosine_decay_factor: 0.5       # 余弦退火衰减系数
-    fault_oversample_ratio: 0.35   # 故障样本过采样（接近真实20%故障占比）
-    norm_params_path: "data/samples/norm_params.npz"  # 预处理后自动保存归一化参数
+    weight_decay: 1.0e-5           # 权重衰减，抑制过拟合
+    early_stop_patience: 1000      # 早停等待轮数
+    cosine_decay_period: 5000      # 学习率余弦退火周期
+    cosine_decay_factor: 0.5       # 学习率退火衰减系数
+    fault_oversample_ratio: 0.45   # 故障样本过采样比例
+    norm_params_path: "data/samples/norm_params.npz" # 归一化参数文件
     lambda_data: 0.5               # 数据损失权重
     lambda_pde: 0.3                # 物理方程损失权重
     lambda_bc: 0.15                # 边界条件损失权重
 
-    head_rmse_target_m: 0.5        # 水头 RMSE 目标（米）
-    flow_rmse_target_Ls: 0.2       # 流量 RMSE 目标
-    r2_target: 0.99                # 决定系数目标
-    metric_eval_interval: 100      # 每100轮评估一次精度
+    save_best_flow_model: true     # 按流量指标保存最优模型
+    flow_score_normal_weight: 0.35 # 正常样本得分权重
+    flow_score_fault_weight: 0.65  # 故障样本得分权重
+    flow_metric_eval_interval: 200 # 流量指标评估间隔轮数
+
+    balanced_flow_enabled: true    # 开启流量增强训练策略
+    flow_boost_min_epoch: 5000     # 流量增强最小启动轮次
+    flow_boost_trigger_head_rmse_m: 0.35 # 触发增强的水头RMSE阈值
+    flow_boost_learning_rate: 5.0e-5    # 增强阶段学习率
+    flow_boost_alpha_flow_scale: 2.0     # 增强阶段流量权重缩放
+    flow_boost_head_guard_weight: 0.5    # 增强阶段水头约束权重
+    flow_boost_lambda_pde_scale: 0.15    # 增强阶段物理损失缩放
+    head_ema_decay: 0.995                # 水头参数EMA平滑系数
+    flow_boost_lr_scales:
+      backbone: 0.15  # 主干网络学习率缩放
+      head: 0.4      # 水头分支学习率缩放
+      flow: 3.0      # 流量分支学习率缩放
+    pretrain_lr_scales:
+      backbone: 1.0  # 预训练主干学习率缩放
+      head: 1.0      # 预训练水头分支学习率缩放
+      flow: 1.5      # 预训练流量分支学习率缩放
+
+    head_rmse_target_m: 0.5    # 水头RMSE目标值
+    flow_rmse_target_Ls: 0.2   # 流量RMSE目标值
+    r2_target: 0.99            # 决定系数目标值
+    metric_eval_interval: 100  # 综合指标评估间隔轮数
+
   finetune:
-    # 第二阶段微调
-    learning_rate: 1.0e-5          # 微调学习率（更小）
-    batch_size: 16                 # 小批次精细学习
-    epochs: 5000                   # 5000轮
-    early_stop_patience: 500       # 早停耐心500轮
+    learning_rate: 1.0e-5          # 微调学习率
+    batch_size: 16                 # 微调批次大小
+    epochs: 5000                   # 微调最大轮数
+    early_stop_patience: 500       # 微调早停轮数
     freeze_layers: 3               # 冻结前3层网络
-    lambda_data: 0.7               # 数据损失权重提高
-    lambda_pde: 0.2                # 物理损失降低
-    lambda_bc: 0.1                 # 边界损失降低
-    monitor_mape_target_pct: 2.0   # 监测点 MAPE 目标
-    non_monitor_mape_target_pct: 5.0 # 非监测点 MAPE 目标
-    metric_eval_interval: 100       # 每100轮评估一次
+    lambda_data: 0.7               # 微调数据损失权重
+    lambda_pde: 0.2                # 微调物理损失权重
+    lambda_bc: 0.1                 # 微调边界损失权重
+    monitor_mape_target_pct: 2.0   # 监测点MAPE目标
+    non_monitor_mape_target_pct: 5.0 # 非监测点MAPE目标
+    metric_eval_interval: 100       # 指标评估间隔轮数
 
 inference:
-  onnx_acceleration: true       # 开启ONNX模型加速
-  max_inference_time_ms: 10     # 最大推理时间：10毫秒
+  onnx_acceleration: true       # 启用ONNX推理加速
+  max_inference_time_ms: 10     # 最大推理耗时限制
+
+visualization:
+  host: "0.0.0.0"
+  port: 5000
+  debug: true                   # 开启调试模式
 
 inverse:
   optimizer: "L-BFGS"             # 优化器：L-BFGS（专业反演算法）

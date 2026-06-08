@@ -374,83 +374,83 @@ def verify_pretrain(resume=True):
 
     return all_pass, trainer
 
-#
-# # ══════════════════════════════════════════════════════════════
-# #  验收项5：第二阶段微调（支持断点续训）
-# # ══════════════════════════════════════════════════════════════
-# def verify_finetune(trainer, resume=True):
-#     print_header("验收项5：第二阶段微调验证")
-#     config = get_config()
-#     all_pass = True
-#
-#     print_section("5.1 微调数据预处理")
-#     preprocessor = SamplePreprocessor(config)
-#
-#     if not os.path.exists(FINETUNE_NPZ):
-#         print("  ❌ 微调样本不存在，跳过微调验证")
-#         return False
-#
-#     finetune_dataset = preprocessor.preprocess_finetune_samples(FINETUNE_NPZ)
-#     all_pass &= check_pass(len(finetune_dataset) >= 100, "微调样本数≥100", f"实际={len(finetune_dataset)}")
-#     all_pass &= check_pass(finetune_dataset.inputs.shape[1] == 132, "微调输入维度=132", f"实际={finetune_dataset.inputs.shape[1]}")
-#
-#     print_section("5.2 微调配置验证")
-#     ft_config = config['training']['finetune']
-#     all_pass &= check_pass(ft_config['learning_rate'] == 1e-5, "微调学习率=1e-5", f"实际={ft_config['learning_rate']}")
-#     all_pass &= check_pass(ft_config['batch_size'] == 16, "微调batch_size=16", f"实际={ft_config['batch_size']}")
-#     all_pass &= check_pass(ft_config['epochs'] == 5000, "微调总轮次=5000", f"实际={ft_config['epochs']}")
-#     all_pass &= check_pass(ft_config['early_stop_patience'] == 500, "微调早停耐心=500", f"实际={ft_config['early_stop_patience']}")
-#     all_pass &= check_pass(ft_config['freeze_layers'] == 3, "冻结前3层", f"实际={ft_config['freeze_layers']}")
-#
-#     # ── 断点续训：检测checkpoint ──
-#     ckpt_exists = has_finetune_checkpoint()
-#     ckpt_epoch = get_finetune_checkpoint_epoch() if ckpt_exists else -1
-#     should_resume = resume and ckpt_exists
-#
-#     print_section("5.3 执行微调")
-#     if should_resume:
-#         print(f"  检测到微调checkpoint（epoch={ckpt_epoch}），将从中断处恢复训练")
-#     else:
-#         if resume and not ckpt_exists:
-#             print(f"  未检测到微调checkpoint，从头开始训练")
-#         else:
-#             print(f"  从头开始训练（--fresh模式）")
-#
-#     print("  开始微调（可能需要较长时间，中断后可再次运行继续）...")
-#     start_time = time.time()
-#     trainer.finetune(finetune_dataset, val_ratio=0.2, resume=should_resume)
-#     finetune_time = time.time() - start_time
-#     print(f"  微调耗时: {finetune_time:.1f}s")
-#
-#     print_section("5.4 微调精度验收")
-#     report = trainer.accuracy_report.get('finetune', {})
-#     if not report:
-#         print("  ❌ 微调精度报告为空")
-#         return False
-#
-#     monitor_mape = report.get('monitor_mape_pct', float('inf'))
-#     non_monitor_mape = report.get('non_monitor_mape_pct', float('nan'))
-#     flow_mape = report.get('flow_mape_pct', float('inf'))
-#
-#     print(f"\n  ═══ 微调精度指标 ═══")
-#     print(f"  监测节点MAPE: {monitor_mape:.2f}%")
-#     print(f"  非监测节点MAPE: {non_monitor_mape:.2f}%")
-#     print(f"  管段流量MAPE: {flow_mape:.2f}%")
-#
-#     all_pass &= check_pass(monitor_mape <= 2.0, "监测节点水头相对误差≤2%", f"实际={monitor_mape:.2f}%")
-#
-#     if not np.isnan(non_monitor_mape):
-#         all_pass &= check_pass(non_monitor_mape <= 5.0, "非监测节点水头相对误差≤5%", f"实际={non_monitor_mape:.2f}%")
-#     else:
-#         print("  ⚠ 非监测节点MAPE不可用(NaN)，跳过判定")
-#
-#     all_pass &= check_pass(flow_mape <= 5.0, "管段流量相对误差≤5%", f"实际={flow_mape:.2f}%")
-#
-#     ft_report_path = os.path.join(MODELS_DIR, 'finetune_accuracy_report.json')
-#     with open(ft_report_path, 'w', encoding='utf-8') as f:
-#         json.dump(trainer.accuracy_report, f, ensure_ascii=False, indent=2, default=str)
-#
-#     return all_pass
+
+# ══════════════════════════════════════════════════════════════
+#  验收项5：第二阶段微调（支持断点续训）
+# ══════════════════════════════════════════════════════════════
+def verify_finetune(trainer, resume=True):
+    print_header("验收项5：第二阶段微调验证")
+    config = get_config()
+    all_pass = True
+
+    print_section("5.1 微调数据预处理")
+    preprocessor = SamplePreprocessor(config)
+
+    if not os.path.exists(FINETUNE_NPZ):
+        print("  ❌ 微调样本不存在，跳过微调验证")
+        return False
+
+    finetune_dataset = preprocessor.preprocess_finetune_samples(FINETUNE_NPZ)
+    all_pass &= check_pass(len(finetune_dataset) >= 100, "微调样本数≥100", f"实际={len(finetune_dataset)}")
+    all_pass &= check_pass(finetune_dataset.inputs.shape[1] == 132, "微调输入维度=132", f"实际={finetune_dataset.inputs.shape[1]}")
+
+    print_section("5.2 微调配置验证")
+    ft_config = config['training']['finetune']
+    all_pass &= check_pass(ft_config['learning_rate'] == 1e-5, "微调学习率=1e-5", f"实际={ft_config['learning_rate']}")
+    all_pass &= check_pass(ft_config['batch_size'] == 16, "微调batch_size=16", f"实际={ft_config['batch_size']}")
+    all_pass &= check_pass(ft_config['epochs'] == 5000, "微调总轮次=5000", f"实际={ft_config['epochs']}")
+    all_pass &= check_pass(ft_config['early_stop_patience'] == 500, "微调早停耐心=500", f"实际={ft_config['early_stop_patience']}")
+    all_pass &= check_pass(ft_config['freeze_layers'] == 3, "冻结前3层", f"实际={ft_config['freeze_layers']}")
+
+    # ── 断点续训：检测checkpoint ──
+    ckpt_exists = has_finetune_checkpoint()
+    ckpt_epoch = get_finetune_checkpoint_epoch() if ckpt_exists else -1
+    should_resume = resume and ckpt_exists
+
+    print_section("5.3 执行微调")
+    if should_resume:
+        print(f"  检测到微调checkpoint（epoch={ckpt_epoch}），将从中断处恢复训练")
+    else:
+        if resume and not ckpt_exists:
+            print(f"  未检测到微调checkpoint，从头开始训练")
+        else:
+            print(f"  从头开始训练（--fresh模式）")
+
+    print("  开始微调（可能需要较长时间，中断后可再次运行继续）...")
+    start_time = time.time()
+    trainer.finetune(finetune_dataset, val_ratio=0.2, resume=should_resume)
+    finetune_time = time.time() - start_time
+    print(f"  微调耗时: {finetune_time:.1f}s")
+
+    print_section("5.4 微调精度验收")
+    report = trainer.accuracy_report.get('finetune', {})
+    if not report:
+        print("  ❌ 微调精度报告为空")
+        return False
+
+    monitor_mape = report.get('monitor_mape_pct', float('inf'))
+    non_monitor_mape = report.get('non_monitor_mape_pct', float('nan'))
+    flow_mape = report.get('flow_mape_pct', float('inf'))
+
+    print(f"\n  ═══ 微调精度指标 ═══")
+    print(f"  监测节点MAPE: {monitor_mape:.2f}%")
+    print(f"  非监测节点MAPE: {non_monitor_mape:.2f}%")
+    print(f"  管段流量MAPE: {flow_mape:.2f}%")
+
+    all_pass &= check_pass(monitor_mape <= 2.0, "监测节点水头相对误差≤2%", f"实际={monitor_mape:.2f}%")
+
+    if not np.isnan(non_monitor_mape):
+        all_pass &= check_pass(non_monitor_mape <= 5.0, "非监测节点水头相对误差≤5%", f"实际={non_monitor_mape:.2f}%")
+    else:
+        print("  ⚠ 非监测节点MAPE不可用(NaN)，跳过判定")
+
+    all_pass &= check_pass(flow_mape <= 5.0, "管段流量相对误差≤5%", f"实际={flow_mape:.2f}%")
+
+    ft_report_path = os.path.join(MODELS_DIR, 'finetune_accuracy_report.json')
+    with open(ft_report_path, 'w', encoding='utf-8') as f:
+        json.dump(trainer.accuracy_report, f, ensure_ascii=False, indent=2, default=str)
+
+    return all_pass
 
 
 # ══════════════════════════════════════════════════════════════

@@ -1,38 +1,67 @@
 {
   "model_type": "pretrain",
+  "model_name": "pretrain_best",
+  "timestamp": "2026-06-05 14:40:50",
   "overall": {
-    "head_mae": 67.32329559326172,
-    "head_rmse": 68.53300476074219,
-    "head_mape": 100.063720703125,
-    "head_r2": -27.644136428833008,
-    "flow_mae": 0.27437102794647217,
-    "flow_rmse": 0.33157119154930115,
-    "flow_mape": 1024.0220947265625,
-    "flow_r2": -22.04427146911621
+    "head_mae": 0.14246350526809692,
+    "head_rmse": 0.23603776097297668,
+    "head_mape": 0.14334148168563843,
+    "head_r2": 0.9933981895446777,
+    "flow_mae": 0.002639004960656166,
+    "flow_rmse": 0.010050165466964245,
+    "flow_mape": 35.18962097167969,
+    "flow_r2": 0.9862037897109985
   },
   "normal": {
-    "head_mae": 67.82222747802734,
-    "head_rmse": 69.03894805908203,
-    "head_mape": 100.06330108642578,
-    "head_r2": -27.68816375732422,
-    "flow_mae": 0.27435725927352905,
-    "flow_rmse": 0.33156540989875793,
-    "flow_mape": 1024.097900390625,
-    "flow_r2": -22.043466567993164
+    "head_mae": 0.12207913398742676,
+    "head_rmse": 0.16235721111297607,
+    "head_mape": 0.12221343070268631,
+    "head_r2": 0.9967949986457825,
+    "flow_mae": 0.0015172244748100638,
+    "flow_rmse": 0.0018722909735515714,
+    "flow_mape": 33.83664321899414,
+    "flow_r2": 0.9992891550064087
   },
   "fault": {
-    "head_mae": 66.3967056274414,
-    "head_rmse": 67.5833511352539,
-    "head_mape": 100.06449127197266,
-    "head_r2": -27.797008514404297,
-    "flow_mae": 0.2743965983390808,
-    "flow_rmse": 0.3315819501876831,
-    "flow_mape": 1023.8816528320312,
-    "flow_r2": -22.04576301574707
+    "head_mae": 0.21381805837154388,
+    "head_rmse": 0.39807775616645813,
+    "head_mape": 0.21729923784732819,
+    "head_r2": 0.9824953675270081,
+    "flow_mae": 0.006565742194652557,
+    "flow_rmse": 0.021030951291322708,
+    "flow_mape": 39.925655364990234,
+    "flow_r2": 0.9708977937698364
   },
-  "inference_time_ms": 2.010822296142578,
-  "throughput": 9946.179748636472,
-  "num_samples": 20,
-  "num_normal": 13,
-  "num_fault": 7
+  "acceptance": {
+    "thresholds": {
+      "normal_head_mape": 3.0,
+      "fault_head_mape": 5.0
+    },
+    "checks": {
+      "normal_head_mape": true,
+      "fault_head_mape": true
+    },
+    "overall_pass": true
+  },
+  "inference_time_ms": 0.9999275207519531,
+  "throughput": 10000724.84501669,
+  "single_inference_benchmark": {
+    "mean_ms": 0.3456234931945801,
+    "p95_ms": 1.0004043579101562,
+    "max_ms": 1.0380744934082031,
+    "min_ms": 0.0,
+    "pass_10ms": true,
+    "backend": "pytorch"
+  },
+  "num_samples": 10000,
+  "num_normal": 7778,
+  "num_fault": 2222,
+  "norm_params_loaded": true,
+  "flow_acceptance_deferred": true,
+  "charts": {
+    "head_error_histogram": "D:\\PYTHON\\intelligent\\reports\\pretrain_verification_head_error_hist.png",
+    "head_scatter": "D:\\PYTHON\\intelligent\\reports\\pretrain_verification_head_scatter.png",
+    "flow_error_histogram": "D:\\PYTHON\\intelligent\\reports\\pretrain_verification_flow_error_hist.png",
+    "flow_scatter": "D:\\PYTHON\\intelligent\\reports\\pretrain_verification_flow_scatter.png"
+  }
 }

@@ -123,6 +123,11 @@ class PINNLossFunction(nn.Module):
         self._norm_params_set = False
         self._train_epoch = 0
         self._validation_mode = False
+        self._alpha_flow_scale = 1.0
+        self._head_guard_weight = 0.0
+        self._head_teacher = None
+        self._lambda_pde_scale = 1.0
+        self._lambda_bc_scale = 1.0
 
     def set_train_epoch(self, epoch):
         """供 Trainer 传入当前 epoch，用于物理流量损失 warmup（仅训练步）"""
@@ -131,6 +136,30 @@ class PINNLossFunction(nn.Module):
     def set_validation_mode(self, enabled: bool):
         """验证/早停时使用完整物理流量权重，避免 warmup 使 val_loss 随 epoch 虚高"""
         self._validation_mode = bool(enabled)
+
+    def set_flow_boost(self, enabled: bool, alpha_flow_scale: float = 1.0, head_guard_weight: float = 0.0):
+        self._flow_boost_active = bool(enabled)
+        self._alpha_flow_scale = float(alpha_flow_scale)
+        self._head_guard_weight = float(head_guard_weight) if enabled else 0.0
+
+    def set_head_teacher(self, teacher_model):
+        self._head_teacher = teacher_model
+
+    def set_loss_weight_scales(self, lambda_pde_scale=1.0, lambda_bc_scale=1.0):
+        self._lambda_pde_scale = float(lambda_pde_scale)
+        self._lambda_bc_scale = float(lambda_bc_scale)
+
+    def _compute_head_guard_loss(self, predictions, inputs):
+        if self._head_teacher is None or self._head_guard_weight <= 0:
+            return torch.tensor(0.0, device=predictions.device)
+        was_training = self._head_teacher.training
+        self._head_teacher.eval()
+        with torch.no_grad():
+            teacher_heads = self._head_teacher(inputs)[:, :self.num_total_nodes]
+        if was_training:
+            self._head_teacher.train()
+        pred_heads = predictions[:, :self.num_total_nodes]
+        return torch.mean((pred_heads - teacher_heads) ** 2)
 
     def _physical_flow_loss_weight(self):
         """训练：warmup 逐步加大；验证：固定用完整权重，保证 val_loss 可跨 epoch 比较"""
@@ -296,6 +325,8 @@ class PINNLossFunction(nn.Module):
           metrics: 各损失分量的字典
         """
         L_data = self._compute_data_loss(predictions, targets, inputs)
+        if self.mode == 'pretrain' and self._head_guard_weight > 0:
+            L_data = L_data + self._head_guard_weight * self._compute_head_guard_loss(predictions, inputs)
 
         if inputs is not None:
             if self._norm_params_set:
@@ -313,8 +344,8 @@ class PINNLossFunction(nn.Module):
             pde_metrics = {'mass': 0.0, 'energy': 0.0, 'pump': 0.0, 'valve': 0.0, 'leak': 0.0}
 
         total_loss = (self.lambda_data * L_data +
-                      self.lambda_pde * L_pde +
-                      self.lambda_bc * L_bc)
+                      self.lambda_pde * self._lambda_pde_scale * L_pde +
+                      self.lambda_bc * self._lambda_bc_scale * L_bc)
 
         return total_loss, {
             'total': total_loss.item(),
@@ -328,18 +359,23 @@ class PINNLossFunction(nn.Module):
             'leak': pde_metrics['leak'],
         }
 
-    def _flow_element_loss(self, pred_flows, target_flows):
-        """流量逐元素损失：可选 Huber，降低大泄漏样本离群冲击。"""
+    def _flow_element_loss(self, pred_flows, target_flows, is_fault_sample=None):
+        """流量逐元素损失：正常样本 Huber；故障样本可选纯 MSE 避免梯度饱和。"""
         err = pred_flows - target_flows
+        sq = err ** 2
         if not self.pinn_config.get('use_huber_flow_loss', False):
-            return err ** 2
+            return sq
         delta = float(self.pinn_config.get('huber_flow_delta', 0.05))
         abs_err = torch.abs(err)
-        return torch.where(
+        huber = torch.where(
             abs_err <= delta,
-            0.5 * err ** 2,
+            0.5 * sq,
             delta * (abs_err - 0.5 * delta),
         )
+        if is_fault_sample is not None and self.pinn_config.get('use_mse_flow_for_fault', True):
+            fault = is_fault_sample.unsqueeze(1).float()
+            return fault * sq + (1.0 - fault) * huber
+        return huber
 
     def _compute_data_loss(self, predictions, targets, inputs=None):
         """
@@ -376,17 +412,25 @@ class PINNLossFunction(nn.Module):
             target_flows = targets[:, self.num_total_nodes:]
 
             alpha_head = self.pinn_config.get('alpha_head', 1.0)
-            alpha_flow = self.pinn_config.get('alpha_flow', 1.0)
+            alpha_flow = self.pinn_config.get('alpha_flow', 1.0) * getattr(self, '_alpha_flow_scale', 1.0)
+            is_fault_sample = None
 
             if inputs is not None and inputs.shape[1] >= 96:
                 leak_areas_input = inputs[:, 31:96]
                 has_leak = (leak_areas_input > 0).float()
+                is_fault_sample = (has_leak > 0).any(dim=1)
                 w_node_fault = float(self.pinn_config.get('fault_node_weight', 1.0))
                 w_pipe_fault = float(self.pinn_config.get('fault_pipe_weight', 0.8))
+                w_non_leak = float(self.pinn_config.get('fault_pipe_non_leak_weight', 0.25))
                 node_weight = 1.0 + w_node_fault * has_leak
                 pipe_leak_adjacency = torch.matmul(has_leak, self.incidence_matrix.abs()) > 0
-                pipe_weight = 1.0 + w_pipe_fault * pipe_leak_adjacency.float()
-                flow_sq = self._flow_element_loss(pred_flows, target_flows)
+                fault_flag = is_fault_sample.float().unsqueeze(1)
+                pipe_weight = (
+                    1.0
+                    + w_pipe_fault * pipe_leak_adjacency.float()
+                    + fault_flag * (1.0 - pipe_leak_adjacency.float()) * (w_non_leak - 1.0)
+                )
+                flow_sq = self._flow_element_loss(pred_flows, target_flows, is_fault_sample)
                 weighted_head_mse = torch.mean(node_weight * (pred_heads - target_heads) ** 2, dim=1)
                 weighted_flow_mse = torch.mean(pipe_weight * flow_sq, dim=1)
                 L_data = torch.mean(alpha_head * weighted_head_mse + alpha_flow * weighted_flow_mse)
@@ -421,6 +465,24 @@ class PINNLossFunction(nn.Module):
                 else:
                     flow_phys_loss = torch.mean(per_sample_phys)
                 L_data = L_data + self._physical_flow_loss_weight() * flow_phys_loss
+
+            if (self._norm_params_set
+                    and self.pinn_config.get('use_flow_log_physical_loss', False)):
+                pred_phys = self._denorm_predictions(predictions)
+                o_min = self._output_min.to(predictions.device)
+                o_max = self._output_max.to(predictions.device)
+                targ_phys = targets * (o_max - o_min) + o_min
+                err_ls = (pred_phys[:, self.num_total_nodes:] - targ_phys[:, self.num_total_nodes:]) * 1000.0
+                scale_ls = max(float(self.pinn_config.get('flow_log_scale_Ls', 2.0)), 1e-6)
+                per_sample = torch.mean(torch.log1p((err_ls / scale_ls) ** 2), dim=1)
+                if is_fault_sample is not None:
+                    fscale = float(self.pinn_config.get('fault_log_physical_scale', 0.6))
+                    sample_w = 1.0 - is_fault_sample.float() * (1.0 - fscale)
+                    log_phys = torch.mean(sample_w * per_sample)
+                else:
+                    log_phys = torch.mean(per_sample)
+                w_log = float(self.pinn_config.get('flow_log_physical_weight', 0.12))
+                L_data = L_data + w_log * log_phys
 
             return L_data
         else:

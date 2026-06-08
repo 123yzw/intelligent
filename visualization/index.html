@@ -54,16 +54,28 @@
                         <span id="leak-position-val">0.50</span>
                     </div>
                     <div class="param-group">
-                        <label>泄漏位置ID</label>
+                        <label>泄漏位置ID (0~64)</label>
                         <input type="number" id="leak-location-id" min="0" max="64" value="0" step="1">
                     </div>
                 </div>
 
                 <div class="panel-section">
                     <button id="btn-run-inference" class="btn-primary">运行推理</button>
+                    <button id="btn-compare" class="btn-primary">PINN/WNTR 对比</button>
+                    <button id="btn-leak-animation" class="btn-warning">泄漏扩散演示</button>
                     <button id="btn-detect-anomaly" class="btn-warning">异常检测</button>
                     <button id="btn-localize-leak" class="btn-danger">漏损定位</button>
                     <button id="btn-reset-view" class="btn-secondary">复位视角</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>预设视角</h3>
+                    <div class="view-buttons">
+                        <button class="btn-view" id="btn-fit-all" data-view="iso">全景</button>
+                        <button class="btn-view" data-view="top">俯视</button>
+                        <button class="btn-view" data-view="front">正视</button>
+                        <button class="btn-view" data-view="side">侧视</button>
+                    </div>
                 </div>
 
                 <div class="panel-section">
@@ -77,18 +89,25 @@
                     <div class="toggle-group">
                         <label><input type="checkbox" id="show-leak-highlight" checked> 泄漏高亮</label>
                     </div>
+                    <div class="toggle-group">
+                        <label><input type="checkbox" id="show-grid" checked> 地面网格</label>
+                    </div>
+                    <div class="toggle-group">
+                        <label><input type="checkbox" id="show-axes" checked> 坐标轴</label>
+                    </div>
                 </div>
             </aside>
 
             <div id="scene-container">
                 <div id="tooltip" class="tooltip"></div>
+                <div id="scene-hint">左键旋转 · 滚轮缩放 · 右键/Shift+左键平移 · 流量负号表示与管段定义方向相反</div>
             </div>
         </div>
 
         <footer id="data-panel">
             <div class="data-section">
                 <h4>推理结果</h4>
-                <div id="inference-results" class="data-grid">
+                <div class="data-grid">
                     <div class="data-item">
                         <span class="data-label">推理耗时</span>
                         <span class="data-value" id="val-inference-time">--</span>
@@ -102,14 +121,26 @@
                         <span class="data-value" id="val-min-pressure">--</span>
                     </div>
                     <div class="data-item">
-                        <span class="data-label">总管段流量</span>
-                        <span class="data-value" id="val-total-flow">--</span>
+                        <span class="data-label">管网总需水量</span>
+                        <span class="data-value" id="val-total-demand">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">最大管段流量</span>
+                        <span class="data-value" id="val-max-pipe-flow">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">水头 RMSE</span>
+                        <span class="data-value" id="val-head-rmse">--</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">流量 RMSE</span>
+                        <span class="data-value" id="val-flow-rmse">--</span>
                     </div>
                 </div>
             </div>
             <div class="data-section">
                 <h4>异常检测</h4>
-                <div id="anomaly-results" class="data-grid">
+                <div class="data-grid">
                     <div class="data-item">
                         <span class="data-label">状态</span>
                         <span class="data-value" id="val-anomaly-status">正常</span>
@@ -126,7 +157,7 @@
             </div>
             <div class="data-section">
                 <h4>漏损定位</h4>
-                <div id="localization-results" class="data-grid">
+                <div class="data-grid">
                     <div class="data-item">
                         <span class="data-label">泄漏类型</span>
                         <span class="data-value" id="val-leak-type">--</span>
@@ -143,13 +174,26 @@
                         <span class="data-label">置信度</span>
                         <span class="data-value" id="val-confidence">--</span>
                     </div>
+                    <div class="data-item">
+                        <span class="data-label">反演误差</span>
+                        <span class="data-value" id="val-inversion-error">--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="data-section charts-section">
+                <h4>PINN 模型可视化</h4>
+                <div class="charts-row">
+                    <div class="chart-box"><canvas id="chart-loss"></canvas></div>
+                    <div class="chart-box"><canvas id="chart-compare"></canvas></div>
+                    <div class="chart-box"><canvas id="chart-heatmap"></canvas></div>
                 </div>
             </div>
         </footer>
     </div>
 
-    <script src="js/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
     <script src="js/network3d.js"></script>
+    <script src="js/charts.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

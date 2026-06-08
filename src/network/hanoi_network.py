@@ -8,6 +8,20 @@ from src.config_loader import get_config
 from src.network.hanoi_builder import create_hanoi_network
 
 
+def _sort_original_node_names(names):
+    return sorted(names, key=lambda n: int(n))
+
+
+def _sort_leak_node_names(names):
+    return sorted(names, key=lambda n: int(str(n).replace('Leak_', '')))
+
+
+def _sort_pipe_ids(names):
+    def _pid(name):
+        return int(str(name).split('_')[0])
+    return sorted(names, key=_pid)
+
+
 class HanoiNetworkManager:
     """
     Hanoi供水管网建模与管理类
@@ -71,8 +85,10 @@ class HanoiNetworkManager:
 
     def _collect_original_params(self):
         """收集原生管网核心参数"""
-        self.original_node_names = [name for name, node in self.wn_original.nodes() if isinstance(node, wntr.network.Junction)]
-        self.original_pipe_names = [name for name, pipe in self.wn_original.pipes()]
+        self.original_node_names = _sort_original_node_names([
+            name for name, node in self.wn_original.nodes() if isinstance(node, wntr.network.Junction)
+        ])
+        self.original_pipe_names = _sort_pipe_ids([name for name, pipe in self.wn_original.pipes()])
         self.reservoir_name = None
         for name, node in self.wn_original.nodes():
             if isinstance(node, wntr.network.Reservoir):
@@ -187,6 +203,9 @@ class HanoiNetworkManager:
             self.leak_node_names.append(leak_node_id)
             self.extended_pipe_names.append(left_pipe_id)
             self.extended_pipe_names.append(right_pipe_id)
+
+        self.leak_node_names = _sort_leak_node_names(self.leak_node_names)
+        self.extended_pipe_names = _sort_pipe_ids(self.extended_pipe_names)
 
         return self.wn_extended
 
@@ -613,8 +632,12 @@ class HanoiNetworkManager:
             elif isinstance(node, wntr.network.Junction):
                 self.original_node_names.append(name)
 
+        self.original_node_names = _sort_original_node_names(self.original_node_names)
+        self.leak_node_names = _sort_leak_node_names(self.leak_node_names)
+
         for name, pipe in self.wn_extended.pipes():
             self.extended_pipe_names.append(name)
+        self.extended_pipe_names = _sort_pipe_ids(self.extended_pipe_names)
 
     def _collect_extended_params(self):
         """
@@ -638,8 +661,12 @@ class HanoiNetworkManager:
             elif isinstance(node, wntr.network.Junction):
                 self.original_node_names.append(name)
 
+        self.original_node_names = _sort_original_node_names(self.original_node_names)
+        self.leak_node_names = _sort_leak_node_names(self.leak_node_names)
+
         for name, pipe in self.wn_extended.pipes():
             self.extended_pipe_names.append(name)
+        self.extended_pipe_names = _sort_pipe_ids(self.extended_pipe_names)
 
         # 从扩展管段反推原始管段参数
         if not self.original_pipe_params:

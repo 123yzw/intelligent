@@ -22,6 +22,11 @@ from src.simulation.result_ordering import get_pinn_node_names, reorder_link_mat
 
 def repair_npz(path, backup=True):
     data = np.load(path, allow_pickle=True)
+    if 'pinn_layout_version' in data.files:
+        layout_v = int(np.asarray(data['pinn_layout_version']).reshape(-1)[0])
+        if layout_v >= 2:
+            print(f'  跳过(已是 pinn_layout_version={layout_v}): {path}')
+            return
     pre = SamplePreprocessor()
     node_heads, link_flowrates = pre._align_sample_arrays_to_pinn(
         data['node_heads'], data['link_flowrates'], data

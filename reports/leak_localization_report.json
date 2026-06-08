@@ -1,9 +1,26 @@
 {
-  "num_verified": 4,
-  "location_accuracy": 0.0,
-  "mean_k_error": 0.0,
-  "max_k_error": 0,
-  "mean_area_error_pct": 0.0,
-  "mean_inference_time_ms": 10073.876678943634,
-  "max_inference_time_ms": 32235.387325286865
+  "timestamp": "2026-06-05 14:40:56",
+  "model_name": "pretrain_best",
+  "num_verified": 15,
+  "location_accuracy_pct": 13.333333333333334,
+  "node_location_accuracy_pct": 20.0,
+  "pipe_location_accuracy_pct": 10.0,
+  "count_node": 5,
+  "count_pipe": 10,
+  "mean_k_error": 0.3508337305060455,
+  "max_k_error": 0.6515719406306744,
+  "mean_flow_error_pct": 87.5662049418867,
+  "mean_inference_time_ms": 222.66292572021484,
+  "max_inference_time_ms": 539.0651226043701,
+  "norm_params_loaded": true,
+  "acceptance": {
+    "checks": {
+      "location_accuracy_95": false,
+      "mean_k_error_003": false,
+      "flow_error_5pct": false,
+      "inference_500ms": true,
+      "sparse_monitor_90pct": false
+    },
+    "overall_pass": false
+  }
 }

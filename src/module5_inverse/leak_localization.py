@@ -3,7 +3,9 @@ import numpy as np
 import time
 import os
 import json
-from src.pinn.pinn_model import PINNModel, build_hanoi_topology
+from datetime import datetime
+from src.pinn.pinn_model import build_hanoi_topology
+from src.pinn.loss_function import PINNLossFunction
 from src.module4_inference.inference import PINNInference
 from src.config_loader import get_config
 
@@ -12,28 +14,64 @@ class LeakLocalizer:
     """
     漏损定位反演器
     基于 L-BFGS 二阶优化器，固定 PINN 模型权重
-    优化：泄漏位置（离散枚举）+ 管段相对位置 k + 泄漏孔口面积 A
-  目标：最小化 6 个监测点水头残差 + 稀疏正则 +（管段泄漏时）k 正则
+    优化：泄漏位置（离散枚举 + 多泄漏面积粗筛）+ 管段相对位置 k + 泄漏孔口面积 A
+    目标：最小化 6 个监测点水头残差 + λ_pde|R_pde|² + λ_sparse||x_leak||_1
     """
+
+    NUM_ORIGINAL_NODES = 31
+    NUM_PIPES = 34
+    NUM_TOTAL_LOCATIONS = 65
 
     def __init__(self, config=None, device=None):
         self.config = config or get_config()
         self.device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.inv_config = self.config['inverse']
+        self.net_config = self.config['network']
         self.inference = PINNInference(self.config, device)
         self.G = 9.81
+        self.topo = build_hanoi_topology()
+        self.pipe_lengths = self.topo['original_pipe_lengths']
+        self.node_names = self.topo.get('node_names', [])
 
-        monitor_names = self.config['network'].get('monitor_nodes', ['2', '5', '10', '15', '20', '30'])
-        topo = build_hanoi_topology()
-        node_names = topo.get('node_names', [])
-        if len(node_names) == 65:
-            self.monitor_node_indices = [node_names.index(n) for n in monitor_names if n in node_names]
+        monitor_names = self.net_config.get('monitor_nodes', ['2', '5', '10', '15', '20', '30'])
+        if len(self.node_names) == self.NUM_TOTAL_LOCATIONS:
+            self.monitor_node_indices = [
+                self.node_names.index(n) for n in monitor_names if n in self.node_names
+            ]
         else:
             self.monitor_node_indices = [int(n) - 2 for n in monitor_names]
+
+        self._physics_loss = None
+        self._screen_areas = self._default_screen_areas()
+
+    def _default_screen_areas(self):
+        """粗筛候选泄漏面积（m²），覆盖常见泄漏孔径范围"""
+        cm2_min, cm2_max = self.config['simulation'].get('leak_area_range_cm2', [0.1, 100.0])
+        areas_m2 = np.logspace(
+            np.log10(cm2_min * 1e-4),
+            np.log10(cm2_max * 1e-4),
+            num=7,
+        )
+        return areas_m2.astype(np.float32)
+
+    def _init_physics_loss(self):
+        """初始化物理残差计算器（含归一化参数）"""
+        if self._physics_loss is not None:
+            return
+        self._physics_loss = PINNLossFunction(self.config, mode='finetune').to(self.device)
+        if self.inference._norm_loaded:
+            prep = self.inference.preprocessor
+            self._physics_loss.set_norm_params(
+                prep.norm_params['output_min'],
+                prep.norm_params['output_max'],
+                prep.norm_params['input_min'],
+                prep.norm_params['input_max'],
+            )
 
     def load_model(self, model_name='finetune_best'):
         """加载微调后的 PINN 模型及归一化参数"""
         self.inference.load_model(model_name)
+        self._physics_loss = None
 
     def localize(self, measured_heads, boundary_conditions):
         """
@@ -45,103 +83,132 @@ class LeakLocalizer:
         reservoir_head = float(boundary_conditions['reservoir_head'])
         measured = np.asarray(measured_heads, dtype=np.float32).flatten()
 
-        num_original_nodes = 31
-        num_total_locations = num_original_nodes + 34
-
-        candidate_losses = self._fast_screen_locations(
-            measured, demands, reservoir_head, num_original_nodes, num_total_locations
+        candidate_scores, candidate_areas = self._fast_screen_locations(
+            measured, demands, reservoir_head
         )
+        top_k = min(3, self.NUM_TOTAL_LOCATIONS)
+        top_indices = np.argsort(candidate_scores)[:top_k]
 
-        top_k = min(5, num_total_locations)
-        top_indices = np.argsort(candidate_losses)[:top_k]
-
-        best_result = None
-        best_loss = float('inf')
+        candidates = []
+        screening_losses = {}
 
         for loc_idx in top_indices:
+            loc_idx = int(loc_idx)
+            init_area = float(candidate_areas[loc_idx])
+            init_k = float(getattr(self, '_screen_best_k', np.zeros(self.NUM_TOTAL_LOCATIONS))[loc_idx])
+            screening_losses[loc_idx] = float(candidate_scores[loc_idx])
             result = self._optimize_for_location(
-                int(loc_idx), measured, demands, reservoir_head, num_original_nodes
+                loc_idx, measured, demands, reservoir_head, init_area, init_k=init_k
             )
-            if result is not None and result['loss'] < best_loss:
-                best_loss = result['loss']
-                best_result = result
+            if result is not None:
+                candidates.append(result)
 
-        if best_result is None:
-            return {'success': False, 'message': '定位失败'}
-
-        loc_idx = best_result['location_index']
-        leak_type = 'node' if loc_idx < num_original_nodes else 'pipe'
-        topo = build_hanoi_topology()
-        node_names = topo.get('node_names', [])
-
-        localization_result = {
-            'success': True,
-            'leak_type': leak_type,
-            'location_index': int(loc_idx),
-            'leak_area_m2': float(best_result['leak_area']),
-            'leak_relative_position': float(best_result['leak_relative_position']),
-            'loss': float(best_result['loss']),
-            'confidence': self._compute_confidence(best_result['loss']),
-            'inference_time_ms': best_result['time_ms'],
-        }
-
-        if leak_type == 'node':
-            localization_result['node_id'] = node_names[loc_idx] if loc_idx < len(node_names) else str(loc_idx + 2)
+        if candidates:
+            best_result = min(
+                candidates,
+                key=lambda r: (r['loss'], screening_losses.get(r['location_index'], float('inf'))),
+            )
         else:
-            pipe_idx = loc_idx - num_original_nodes
-            localization_result['pipe_index'] = int(pipe_idx)
-            localization_result['pipe_id'] = f'{pipe_idx + 1}'
-            localization_result['leak_node_id'] = f'Leak_{pipe_idx + 1}'
+            selected_idx = int(top_indices[0])
+            best_result = {
+                'location_index': selected_idx,
+                'leak_area': float(candidate_areas[selected_idx]),
+                'leak_relative_position': float(getattr(self, '_screen_best_k', np.zeros(self.NUM_TOTAL_LOCATIONS))[selected_idx])
+                if selected_idx >= self.NUM_ORIGINAL_NODES else 0.0,
+                'loss': float(candidate_scores[selected_idx]),
+                'time_ms': 0.0,
+                'pred_head_at_leak': 0.0,
+            }
 
-        leak_area = best_result['leak_area']
-        if leak_area > 0 and best_result.get('pred_pressure', 0) > 0:
-            h = best_result['pred_pressure']
-            leak_flow = 0.75 * leak_area * np.sqrt(2 * self.G * h)
-            localization_result['estimated_leak_flow_m3s'] = float(leak_flow)
+        return self._format_result(
+            best_result, screening_losses.get(best_result['location_index'])
+        )
 
-        return localization_result
-
-    def _fast_screen_locations(self, measured_heads, demands, reservoir_head,
-                               num_original_nodes, num_total_locations):
-        """快速筛选候选泄漏位置（仅前向推理）"""
+    def _fast_screen_locations(self, measured_heads, demands, reservoir_head):
+        """
+        多泄漏面积 + 多管段 k 值 + 批量前向推理快速筛选候选位置
+        返回每个位置的最小监测残差及对应最优面积
+        """
         model = self.inference.model
         model.eval()
         measured = np.asarray(measured_heads, dtype=np.float32)
-        losses = np.zeros(num_total_locations, dtype=np.float64)
+        demands = np.asarray(demands, dtype=np.float32).flatten()
+        best_losses = np.full(self.NUM_TOTAL_LOCATIONS, np.inf, dtype=np.float64)
+        best_areas = np.zeros(self.NUM_TOTAL_LOCATIONS, dtype=np.float32)
+        best_k = np.zeros(self.NUM_TOTAL_LOCATIONS, dtype=np.float32)
 
-        leak_loc_zeros = np.zeros(num_total_locations, dtype=np.float32)
+        k_min = self.net_config.get('leak_k_min', 0.05)
+        k_max = self.net_config.get('leak_k_max', 0.95)
+        pipe_k_candidates = np.linspace(k_min, k_max, 5, dtype=np.float32)
 
+        batch_specs = []
+        for loc_idx in range(self.NUM_TOTAL_LOCATIONS):
+            k_list = [0.0] if loc_idx < self.NUM_ORIGINAL_NODES else pipe_k_candidates
+            for area in self._screen_areas:
+                for k in k_list:
+                    batch_specs.append((loc_idx, float(area), float(k)))
+
+        chunk_size = 128
         with torch.no_grad():
-            for loc_idx in range(num_total_locations):
-                leak_loc = leak_loc_zeros.copy()
-                leak_loc[loc_idx] = 1.0
-                k = 0.5 if loc_idx >= num_original_nodes else 0.0
-                inp = self.inference.construct_input(
-                    demands, leak_loc, k, 1e-4, reservoir_head
-                )
-                if self.inference._norm_loaded:
-                    inp = self.inference.normalize_input(inp)
-                x = torch.FloatTensor(inp).unsqueeze(0).to(self.device)
-                out = model(x).cpu().numpy().flatten()
-                if self.inference._norm_loaded:
-                    out = self.inference.denormalize_output(out)
-                pred_monitor = out[self.monitor_node_indices]
-                losses[loc_idx] = np.mean((pred_monitor - measured) ** 2)
+            for start in range(0, len(batch_specs), chunk_size):
+                chunk = batch_specs[start:start + chunk_size]
+                batch_inputs = []
+                for loc_idx, area, k in chunk:
+                    leak_loc = np.zeros(self.NUM_TOTAL_LOCATIONS, dtype=np.float32)
+                    leak_loc[loc_idx] = 1.0
+                    pipe_k = np.zeros(self.NUM_PIPES, dtype=np.float32)
+                    if loc_idx >= self.NUM_ORIGINAL_NODES:
+                        pipe_k[loc_idx - self.NUM_ORIGINAL_NODES] = k
+                    inp = np.concatenate([
+                        demands,
+                        leak_loc * area,
+                        pipe_k,
+                        np.array([reservoir_head, 1.0], dtype=np.float32),
+                    ])
+                    if self.inference._norm_loaded:
+                        inp = self.inference.normalize_input(inp)
+                    batch_inputs.append(inp)
 
-        return losses
+                x = torch.FloatTensor(np.stack(batch_inputs)).to(self.device)
+                out = model(x).cpu().numpy()
+                if self.inference._norm_loaded:
+                    out = self.inference.preprocessor.inverse_normalize(out, 'output')
+
+                for i, (loc_idx, area, k) in enumerate(chunk):
+                    pred_monitor = out[i, self.monitor_node_indices]
+                    loss = float(np.mean((pred_monitor - measured) ** 2))
+                    if loss < best_losses[loc_idx]:
+                        best_losses[loc_idx] = loss
+                        best_areas[loc_idx] = area
+                        best_k[loc_idx] = k
+
+        self._screen_best_k = best_k
+        return best_losses, best_areas
 
     def _optimize_for_location(self, loc_idx, measured_heads, demands,
-                               reservoir_head, num_original_nodes):
-        """对固定泄漏位置优化面积 A 与管段相对位置 k"""
+                               reservoir_head, init_area, init_k=0.5):
+        """对固定泄漏位置优化面积 A 与管段相对位置 k（L-BFGS + 物理约束）"""
+        self._init_physics_loss()
         model = self.inference.model
         model.eval()
 
-        leak_area = torch.tensor([1e-5], dtype=torch.float32, device=self.device, requires_grad=True)
-        leak_k = torch.tensor([0.5], dtype=torch.float32, device=self.device, requires_grad=True)
+        log_area = torch.tensor(
+            [np.log(max(init_area, 1e-8))],
+            dtype=torch.float32, device=self.device, requires_grad=True,
+        )
+        k_init = init_k if loc_idx >= self.NUM_ORIGINAL_NODES else 0.5
+        leak_k = torch.tensor(
+            [k_init], dtype=torch.float32, device=self.device, requires_grad=True,
+        )
         measured_t = torch.FloatTensor(measured_heads).to(self.device)
 
+        lambda_sparse = self.inv_config.get('lambda_sparse', 1e-4)
+        lambda_pde = self.inv_config.get('lambda_physics_inv', 0.2)
+        k_min = self.net_config.get('leak_k_min', 0.05)
+        k_max = self.net_config.get('leak_k_max', 0.95)
+
         optimizer = torch.optim.LBFGS(
-            [leak_area, leak_k],
+            [log_area, leak_k],
             lr=1.0,
             max_iter=self.inv_config['max_iterations'],
             tolerance_grad=1e-7,
@@ -151,70 +218,70 @@ class LeakLocalizer:
         no_improvement = 0
         prev_loss = float('inf')
         start_time = time.time()
-        lambda_sparse = self.inv_config.get('lambda_sparse', 1e-4)
-        pred_pressure_holder = [0.0]
+        pred_head_at_leak = [0.0]
 
         def closure():
             nonlocal prev_loss, no_improvement
             optimizer.zero_grad()
 
-            area_clamped = torch.clamp(leak_area[0], min=0.0)
-            k_clamped = torch.clamp(leak_k[0], 0.05, 0.95)
-
-            inp_np = self._build_input_numpy(
-                demands, loc_idx, float(area_clamped.item()),
-                float(k_clamped.item()) if loc_idx >= num_original_nodes else 0.0,
-                reservoir_head, num_original_nodes,
+            area = torch.exp(log_area[0]).clamp(min=1e-8, max=0.01)
+            k_clamped = torch.clamp(leak_k[0], k_min, k_max)
+            k_val = k_clamped if loc_idx >= self.NUM_ORIGINAL_NODES else torch.tensor(
+                0.0, device=self.device, dtype=torch.float32
             )
-            if self.inference._norm_loaded:
-                inp_np = self.inference.normalize_input(inp_np)
 
-            x = torch.FloatTensor(inp_np).unsqueeze(0).to(self.device)
-            out_norm = model(x)
+            x_norm = self._build_input_tensor(
+                demands, loc_idx, area, k_val, reservoir_head
+            )
+            out_norm = model(x_norm)
 
             if self.inference._norm_loaded:
                 prep = self.inference.preprocessor
-                o_min = torch.FloatTensor(prep.norm_params['output_min']).to(self.device)
-                o_max = torch.FloatTensor(prep.norm_params['output_max']).to(self.device)
+                o_min = torch.as_tensor(prep.norm_params['output_min'], device=self.device, dtype=torch.float32).flatten()
+                o_max = torch.as_tensor(prep.norm_params['output_max'], device=self.device, dtype=torch.float32).flatten()
                 out_phys = out_norm * (o_max - o_min) + o_min
+                i_min = torch.as_tensor(prep.norm_params['input_min'], device=self.device, dtype=torch.float32).flatten()
+                i_max = torch.as_tensor(prep.norm_params['input_max'], device=self.device, dtype=torch.float32).flatten()
+                inp_phys = x_norm * (i_max - i_min) + i_min
             else:
                 out_phys = out_norm
+                inp_phys = x_norm
 
             pred_heads = out_phys[0, :65]
             monitor_pred = pred_heads[self.monitor_node_indices]
-            data_loss = torch.mean((monitor_pred - measured_t) ** 2)
+            rel_err = (monitor_pred - measured_t) / (torch.abs(measured_t) + 1e-3)
+            data_loss = torch.mean(rel_err ** 2)
 
-            sparse_loss = area_clamped
-            k_reg = torch.zeros(1, device=self.device)
-            if loc_idx >= num_original_nodes:
-                k_reg = (k_clamped - 0.5) ** 2 * 0.001
+            if self._physics_loss is not None and self._physics_loss._norm_params_set:
+                L_pde, _ = self._physics_loss._compute_physics_loss(out_phys, inp_phys)
+            else:
+                L_pde = torch.tensor(0.0, device=self.device)
 
-            loss = data_loss + lambda_sparse * sparse_loss + k_reg
+            sparse_loss = area
+            loss = data_loss + lambda_pde * L_pde + lambda_sparse * sparse_loss
             loss.backward()
 
-            if loc_idx < len(self.monitor_node_indices):
-                pred_pressure_holder[0] = float(pred_heads[loc_idx].detach().cpu().item())
-
+            pred_head_at_leak[0] = float(pred_heads[loc_idx].detach().cpu().item())
+            lv = float(loss.detach().cpu().item())
+            if abs(prev_loss - lv) < self.inv_config['convergence_threshold']:
+                no_improvement += 1
+            else:
+                no_improvement = 0
+            prev_loss = lv
             return loss
 
         try:
-            for _ in range(10):
-                loss_val = optimizer.step(closure)
-                lv = loss_val.item() if hasattr(loss_val, 'item') else float(loss_val)
-                if abs(prev_loss - lv) < self.inv_config['convergence_threshold']:
-                    no_improvement += 1
-                else:
-                    no_improvement = 0
-                prev_loss = lv
-                if no_improvement >= self.inv_config['no_improvement_limit']:
+            for _ in range(5):
+                optimizer.step(closure)
+                if no_improvement >= min(30, self.inv_config['no_improvement_limit']):
                     break
         except Exception:
             return None
 
         time_ms = (time.time() - start_time) * 1000
         with torch.no_grad():
-            area_val = max(0.0, float(leak_area.item()))
-            k_val = float(torch.clamp(leak_k, 0.05, 0.95).item()) if loc_idx >= num_original_nodes else 0.0
+            area_val = float(torch.exp(log_area[0]).clamp(min=1e-8, max=0.01).item())
+            k_val = float(torch.clamp(leak_k, k_min, k_max).item()) if loc_idx >= self.NUM_ORIGINAL_NODES else 0.0
 
         return {
             'location_index': loc_idx,
@@ -222,100 +289,182 @@ class LeakLocalizer:
             'leak_relative_position': k_val,
             'loss': prev_loss,
             'time_ms': time_ms,
-            'pred_pressure': pred_pressure_holder[0],
+            'pred_head_at_leak': pred_head_at_leak[0],
         }
 
-    def _build_input_numpy(self, demands, loc_idx, leak_area, leak_k,
-                           reservoir_head, num_original_nodes):
-        num_leak_locations = num_original_nodes + 34
-        num_pipes = 34
-        leak_area_per_node = np.zeros(num_leak_locations, dtype=np.float32)
+    def _build_input_tensor(self, demands, loc_idx, leak_area, leak_k, reservoir_head):
+        """可微分输入向量构建（支持 L-BFGS 对 A、k 求梯度）"""
+        inp = torch.zeros(132, device=self.device, dtype=torch.float32)
+        inp[:self.NUM_ORIGINAL_NODES] = torch.as_tensor(
+            demands, device=self.device, dtype=torch.float32
+        )
+        inp[self.NUM_ORIGINAL_NODES + loc_idx] = leak_area
+        if loc_idx >= self.NUM_ORIGINAL_NODES:
+            pipe_idx = loc_idx - self.NUM_ORIGINAL_NODES
+            inp[96 + pipe_idx] = leak_k
+        inp[130] = reservoir_head
+        inp[131] = 1.0
+
+        if self.inference._norm_loaded:
+            prep = self.inference.preprocessor
+            i_min = torch.as_tensor(
+                prep.norm_params['input_min'], device=self.device, dtype=torch.float32
+            ).flatten()
+            i_max = torch.as_tensor(
+                prep.norm_params['input_max'], device=self.device, dtype=torch.float32
+            ).flatten()
+            inp = (inp - i_min) / (i_max - i_min + 1e-8)
+        return inp.unsqueeze(0)
+
+    def _build_input_numpy(self, demands, loc_idx, leak_area, leak_k, reservoir_head):
+        leak_area_per_node = np.zeros(self.NUM_TOTAL_LOCATIONS, dtype=np.float32)
         leak_area_per_node[loc_idx] = leak_area
-        pipe_leak_positions = np.zeros(num_pipes, dtype=np.float32)
-        if loc_idx >= num_original_nodes:
-            pipe_leak_positions[loc_idx - num_original_nodes] = leak_k
+        pipe_leak_positions = np.zeros(self.NUM_PIPES, dtype=np.float32)
+        if loc_idx >= self.NUM_ORIGINAL_NODES:
+            pipe_leak_positions[loc_idx - self.NUM_ORIGINAL_NODES] = leak_k
         return np.concatenate([
             np.asarray(demands, dtype=np.float32),
             leak_area_per_node,
             pipe_leak_positions,
-            np.array([reservoir_head], dtype=np.float32),
-            np.array([1.0], dtype=np.float32),
+            np.array([reservoir_head, 1.0], dtype=np.float32),
         ])
 
-    def _compute_confidence(self, loss):
-        return float(max(0.0, min(1.0, 1.0 - loss * 100)))
+    def _format_result(self, best_result, screening_loss=None):
+        loc_idx = best_result['location_index']
+        leak_type = 'node' if loc_idx < self.NUM_ORIGINAL_NODES else 'pipe'
 
-    def batch_verify(self, test_data_path, model_name='finetune_best', max_samples=50):
+        result = {
+            'success': True,
+            'leak_type': leak_type,
+            'location_index': int(loc_idx),
+            'leak_area_m2': float(best_result['leak_area']),
+            'leak_relative_position': float(best_result['leak_relative_position']),
+            'loss': float(best_result['loss']),
+            'confidence': self._compute_confidence(best_result['loss'], screening_loss),
+            'inference_time_ms': best_result['time_ms'],
+        }
+
+        if leak_type == 'node':
+            result['node_id'] = self.node_names[loc_idx] if loc_idx < len(self.node_names) else str(loc_idx + 2)
+        else:
+            pipe_idx = loc_idx - self.NUM_ORIGINAL_NODES
+            pipe_id = str(pipe_idx + 1)
+            result['pipe_index'] = int(pipe_idx)
+            result['pipe_id'] = pipe_id
+            result['leak_node_id'] = f'Leak_{pipe_id}'
+            pipe_len = float(self.pipe_lengths[pipe_idx])
+            k = best_result['leak_relative_position']
+            result['distance_from_start_m'] = float(k * pipe_len)
+            result['distance_from_end_m'] = float((1.0 - k) * pipe_len)
+            result['pipe_length_m'] = pipe_len
+
+        leak_area = best_result['leak_area']
+        h = best_result.get('pred_head_at_leak', 0.0)
+        if leak_area > 0 and h > 0:
+            result['estimated_leak_flow_m3s'] = float(0.75 * leak_area * np.sqrt(2 * self.G * h))
+
+        return result
+
+    def _compute_confidence(self, loss, screening_loss=None):
+        ref = float(screening_loss if screening_loss is not None else loss)
+        return float(max(0.0, min(1.0, np.exp(-ref * 20))))
+
+    def batch_verify(self, test_data_path, model_name='finetune_best', max_samples=100):
         """批量漏损定位精度验证"""
         self.load_model(model_name)
         if not os.path.exists(test_data_path):
             return {'message': f'测试数据不存在: {test_data_path}'}
 
         data = np.load(test_data_path)
-        node_heads = data['node_heads']
-        demands = data['demands']
-        reservoir_heads = data['reservoir_heads']
-        leak_location_ids = data['leak_location_ids']
-        leak_relative_positions = data['leak_relative_positions']
-        leak_areas = data['leak_areas']
         is_fault = data['is_fault']
-
         fault_indices = np.where(is_fault)[0]
         if len(fault_indices) == 0:
             return {'message': '测试集中无故障样本'}
 
         verify_indices = fault_indices[: min(max_samples, len(fault_indices))]
 
-        correct_location = 0
+        correct_node = correct_pipe = 0
+        count_node = count_pipe = 0
         k_errors = []
-        area_errors = []
+        flow_errors = []
         inference_times = []
 
         for idx in verify_indices:
-            true_loc = int(np.argmax(leak_location_ids[idx]))
-            true_k = float(leak_relative_positions[idx])
-            true_area = float(leak_areas[idx])
+            true_loc = int(np.argmax(data['leak_location_ids'][idx]))
+            true_k = float(data['leak_relative_positions'][idx])
+            true_area = float(data['leak_areas'][idx])
 
-            # 监测点总水头：node_heads 第0列为水库，junction 从列1起
-            if node_heads.shape[1] > 65:
-                junction_heads = node_heads[idx, 1:66]
-            else:
-                junction_heads = node_heads[idx, :65]
+            junction_heads = data['node_heads'][idx, :65]
             monitor_heads = junction_heads[self.monitor_node_indices]
-
             boundary = {
-                'demands': demands[idx],
-                'reservoir_head': float(reservoir_heads[idx]),
+                'demands': data['demands'][idx],
+                'reservoir_head': float(data['reservoir_heads'][idx]),
             }
 
             start_time = time.time()
             result = self.localize(monitor_heads, boundary)
             inference_times.append((time.time() - start_time) * 1000)
 
-            if result.get('success'):
-                pred_loc = result['location_index']
+            if not result.get('success'):
+                continue
+
+            pred_loc = result['location_index']
+            if true_loc < self.NUM_ORIGINAL_NODES:
+                count_node += 1
                 if pred_loc == true_loc:
-                    correct_location += 1
-                num_original = 31
-                if true_loc >= num_original and result.get('leak_relative_position', 0) > 0:
+                    correct_node += 1
+            else:
+                count_pipe += 1
+                if pred_loc == true_loc:
+                    correct_pipe += 1
+                if result.get('leak_relative_position', 0) > 0:
                     k_errors.append(abs(result['leak_relative_position'] - true_k))
-                if true_area > 0 and result.get('leak_area_m2', 0) > 0:
-                    area_errors.append(abs(result['leak_area_m2'] - true_area) / true_area * 100)
+
+            if true_area > 0 and result.get('estimated_leak_flow_m3s') is not None:
+                true_h = float(junction_heads[true_loc])
+                true_flow = 0.75 * true_area * np.sqrt(2 * self.G * max(true_h, 0))
+                if true_flow > 1e-10:
+                    pred_flow = result['estimated_leak_flow_m3s']
+                    flow_errors.append(abs(pred_flow - true_flow) / true_flow * 100)
 
         num_verify = len(verify_indices)
+        location_accuracy = (correct_node + correct_pipe) / num_verify * 100 if num_verify else 0
+
         report = {
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'model_name': model_name,
             'num_verified': num_verify,
-            'location_accuracy_pct': float(correct_location / num_verify * 100) if num_verify else 0,
+            'location_accuracy_pct': float(location_accuracy),
+            'node_location_accuracy_pct': float(correct_node / count_node * 100) if count_node else 0,
+            'pipe_location_accuracy_pct': float(correct_pipe / count_pipe * 100) if count_pipe else 0,
+            'count_node': count_node,
+            'count_pipe': count_pipe,
             'mean_k_error': float(np.mean(k_errors)) if k_errors else 0,
             'max_k_error': float(np.max(k_errors)) if k_errors else 0,
-            'mean_area_error_pct': float(np.mean(area_errors)) if area_errors else 0,
+            'mean_flow_error_pct': float(np.mean(flow_errors)) if flow_errors else 0,
             'mean_inference_time_ms': float(np.mean(inference_times)) if inference_times else 0,
             'max_inference_time_ms': float(np.max(inference_times)) if inference_times else 0,
             'norm_params_loaded': self.inference._norm_loaded,
+            'acceptance': self._evaluate_localization_acceptance(
+                location_accuracy, k_errors, flow_errors, inference_times
+            ),
         }
 
         self._save_report(report, 'leak_localization')
         return report
+
+    def _evaluate_localization_acceptance(self, location_accuracy, k_errors, flow_errors, inference_times):
+        mean_k = float(np.mean(k_errors)) if k_errors else 0.0
+        mean_flow = float(np.mean(flow_errors)) if flow_errors else 0.0
+        mean_time = float(np.mean(inference_times)) if inference_times else 999.0
+        checks = {
+            'location_accuracy_95': bool(location_accuracy >= 95.0),
+            'mean_k_error_003': bool(mean_k <= 0.03),
+            'flow_error_5pct': bool(mean_flow <= 5.0),
+            'inference_500ms': bool(mean_time <= 500.0),
+            'sparse_monitor_90pct': bool(location_accuracy >= 90.0),
+        }
+        return {'checks': checks, 'overall_pass': bool(all(checks.values()))}
 
     def _save_report(self, report, name):
         reports_dir = os.path.join(self._project_root(), 'reports')

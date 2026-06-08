@@ -1,29 +1,38 @@
+"""
+模块6：三维可视化演示模块 Flask API 服务。
+提供管网拓扑、PINN 推理、WNTR 仿真对比、漏损定位等 REST 接口。
+"""
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import numpy as np
 import os
 import json
+
 from src.network.hanoi_network import HanoiNetworkManager
 from src.module4_inference.inference import PINNInference
 from src.module5_inverse.anomaly_detection import AnomalyDetector
 from src.module5_inverse.leak_localization import LeakLocalizer
+from src.module6_visualization.visualization_service import VisualizationService
 from src.config_loader import get_config
 
 
 app = Flask(__name__, static_folder=None)
 CORS(app)
 
-VISUALIZATION_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'visualization')
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+VISUALIZATION_DIR = os.path.join(PROJECT_ROOT, 'visualization')
 
 config = get_config()
 network_mgr = HanoiNetworkManager(config)
 inference_engine = None
 anomaly_detector = None
 leak_localizer = None
+vis_service = None
 
 
 def init_system():
-    global inference_engine, anomaly_detector, leak_localizer, network_mgr
+    """初始化管网、PINN 推理引擎与可视化服务。"""
+    global inference_engine, anomaly_detector, leak_localizer, network_mgr, vis_service
 
     network_mgr.load_original_hanoi()
     network_mgr.build_extended_network()
@@ -31,6 +40,7 @@ def init_system():
     inference_engine = PINNInference(config)
     anomaly_detector = AnomalyDetector(config)
     leak_localizer = LeakLocalizer(config)
+    vis_service = VisualizationService(config, network_mgr, inference_engine)
 
     try:
         inference_engine.load_model('finetune_best')
@@ -39,8 +49,13 @@ def init_system():
     except Exception:
         try:
             inference_engine.load_model('pretrain_best')
+            anomaly_detector.load_model('pretrain_best')
+            leak_localizer.load_model('pretrain_best')
         except Exception:
-            pass
+            try:
+                inference_engine.load_model('pretrain_best')
+            except Exception:
+                pass
 
 
 @app.route('/')
@@ -61,25 +76,23 @@ def serve_js(filename):
 @app.route('/api/network/info', methods=['GET'])
 def get_network_info():
     info = network_mgr.get_network_info()
+    info.update(vis_service.get_topology_meta())
     return jsonify(info)
 
 
 @app.route('/api/network/coordinates', methods=['GET'])
 def get_network_coordinates():
-    coords = network_mgr.get_node_coordinates()
-    return jsonify(coords)
+    return jsonify(network_mgr.get_node_coordinates())
 
 
 @app.route('/api/network/topology', methods=['GET'])
 def get_network_topology():
-    topology = network_mgr.get_pipe_topology()
-    return jsonify(topology)
+    return jsonify(network_mgr.get_pipe_topology())
 
 
 @app.route('/api/network/validate', methods=['GET'])
 def validate_network():
-    result = network_mgr.validate_topology()
-    return jsonify(result)
+    return jsonify(network_mgr.validate_topology())
 
 
 @app.route('/api/inference/single', methods=['POST'])
@@ -88,17 +101,51 @@ def run_inference():
     try:
         input_vector = inference_engine.construct_input(
             demands=data['demands'],
-            leak_location_id=np.array(data.get('leak_location_id', [0]*65)),
+            leak_location_id=np.array(data.get('leak_location_id', [0] * 65)),
             leak_relative_positions=data.get('leak_relative_position', 0.0),
             leak_areas=data.get('leak_area', 0.0),
-            reservoir_head=data['reservoir_head']
+            reservoir_head=data['reservoir_head'],
         )
         result = inference_engine.predict_single(input_vector)
         return jsonify({
             'node_heads': result['node_heads'].tolist(),
             'link_flows': result['link_flows'].tolist(),
-            'inference_time_ms': result['inference_time_ms']
+            'inference_time_ms': result['inference_time_ms'],
         })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/simulation/single', methods=['POST'])
+def run_simulation():
+    """WNTR 单工况稳态仿真。"""
+    data = request.json
+    try:
+        result = vis_service.run_wntr_simulation(
+            demands=data['demands'],
+            leak_location_id=data.get('leak_location_id', [0] * 65),
+            leak_relative_position=data.get('leak_relative_position', 0.0),
+            leak_area=data.get('leak_area', 0.0),
+            reservoir_head=data['reservoir_head'],
+        )
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/inference/compare', methods=['POST'])
+def compare_inference():
+    """PINN 推理与 WNTR 仿真结果对比。"""
+    data = request.json
+    try:
+        result = vis_service.compare_pinn_wntr(
+            demands=data['demands'],
+            leak_location_id=data.get('leak_location_id', [0] * 65),
+            leak_relative_position=data.get('leak_relative_position', 0.0),
+            leak_area=data.get('leak_area', 0.0),
+            reservoir_head=data['reservoir_head'],
+        )
+        return jsonify(result)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -107,9 +154,9 @@ def run_inference():
 def detect_anomaly():
     data = request.json
     try:
-        measured_pressures = data['measured_pressures']
-        boundary = data['boundary_conditions']
-        result = anomaly_detector.detect(measured_pressures, boundary)
+        result = anomaly_detector.detect(
+            data['measured_pressures'], data['boundary_conditions']
+        )
         return jsonify(result)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -120,8 +167,9 @@ def localize_leak():
     data = request.json
     try:
         measured_pressures = np.array(data['measured_pressures'])
-        boundary = data['boundary_conditions']
-        result = leak_localizer.localize(measured_pressures, boundary)
+        result = leak_localizer.localize(
+            measured_pressures, data['boundary_conditions']
+        )
         return jsonify(result)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -129,17 +177,17 @@ def localize_leak():
 
 @app.route('/api/training/history', methods=['GET'])
 def get_training_history():
-    models_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'models')
-    history_file = os.path.join(models_dir, 'training_history.json')
-    if os.path.exists(history_file):
-        with open(history_file, 'r') as f:
-            return jsonify(json.load(f))
-    return jsonify({'pretrain': [], 'finetune': []})
+    return jsonify(vis_service.load_training_history())
+
+
+@app.route('/api/reports/accuracy', methods=['GET'])
+def get_accuracy_report():
+    return jsonify(vis_service.load_accuracy_report())
 
 
 @app.route('/api/reports', methods=['GET'])
 def get_reports():
-    reports_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'reports')
+    reports_dir = os.path.join(PROJECT_ROOT, 'reports')
     reports = []
     if os.path.exists(reports_dir):
         for f in os.listdir(reports_dir):
@@ -161,7 +209,7 @@ def get_scenarios():
             'reservoir_head': 100.0,
             'leak_area': 0.0,
             'leak_location_id': [0] * 65,
-            'leak_relative_position': 0.0
+            'leak_relative_position': 0.0,
         },
         {
             'id': 'peak',
@@ -171,7 +219,7 @@ def get_scenarios():
             'reservoir_head': 100.0,
             'leak_area': 0.0,
             'leak_location_id': [0] * 65,
-            'leak_relative_position': 0.0
+            'leak_relative_position': 0.0,
         },
         {
             'id': 'low',
@@ -181,7 +229,7 @@ def get_scenarios():
             'reservoir_head': 100.0,
             'leak_area': 0.0,
             'leak_location_id': [0] * 65,
-            'leak_relative_position': 0.0
+            'leak_relative_position': 0.0,
         },
         {
             'id': 'leak_node',
@@ -191,7 +239,7 @@ def get_scenarios():
             'reservoir_head': 100.0,
             'leak_area': 0.001,
             'leak_location_id': [1 if i == 9 else 0 for i in range(65)],
-            'leak_relative_position': 0.0
+            'leak_relative_position': 0.0,
         },
         {
             'id': 'leak_pipe',
@@ -201,8 +249,8 @@ def get_scenarios():
             'reservoir_head': 100.0,
             'leak_area': 0.0005,
             'leak_location_id': [1 if i == 35 else 0 for i in range(65)],
-            'leak_relative_position': 0.5
-        }
+            'leak_relative_position': 0.5,
+        },
     ]
     return jsonify(scenarios)
 
@@ -217,5 +265,5 @@ if __name__ == '__main__':
     run_server(
         host=vis_config.get('host', '0.0.0.0'),
         port=vis_config.get('port', 5000),
-        debug=vis_config.get('debug', True)
+        debug=vis_config.get('debug', True),
     )

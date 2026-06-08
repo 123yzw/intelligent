@@ -368,3 +368,12 @@ class PINNModel(nn.Module):
         """解冻所有层，恢复全部参数可训练"""
         for param in self.parameters():
             param.requires_grad = True
+
+    def get_pretrain_param_groups(self):
+        """拆分骨干 / 水头头 / 流量头，用于分层学习率（不冻结水头）"""
+        backbone = []
+        for i, block in enumerate(self.fc_blocks):
+            backbone.extend(block['linear'].parameters())
+            if self.residual_projections[i] is not None:
+                backbone.extend(self.residual_projections[i].parameters())
+        return backbone, list(self.head_output.parameters()), list(self.flow_output.parameters())

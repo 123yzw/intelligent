@@ -247,30 +247,27 @@ class SamplePreprocessor:
         leak_relative_positions = data['leak_relative_positions']
         leak_areas = data['leak_areas']
         is_fault = data['is_fault']
-        full_node_heads = data['node_heads'][:, 1:] if 'node_heads' in data.files else None
+        full_node_heads = None
+        if 'node_heads' in data.files:
+            node_heads = data['node_heads']
+            if 'link_flowrates' in data.files:
+                link_flowrates = data['link_flowrates']
+            else:
+                link_flowrates = np.zeros((node_heads.shape[0], 68), dtype=np.float32)
+            node_heads, _ = self._align_sample_arrays_to_pinn(node_heads, link_flowrates, data)
+            full_node_heads = node_heads.astype(np.float32)
 
         if 'monitor_node_names' in data.files:
             monitor_node_names = [str(name) for name in data['monitor_node_names'].tolist()]
         else:
             monitor_node_names = self.net_config.get('monitor_nodes', ['2', '5', '10', '15', '20', '30'])
 
-        # [修复-问题22] monitor_node_indices应基于junction_heads的列顺序，
-        # 而非节点名的数字大小。junction_heads排除了水库节点'1'，
-        # 所以Junction在junction_heads中的列索引 = 该节点在node_name_list中的位置 - 水库前的节点数
-        # Hanoi管网中水库'1'是第0个节点，因此 Junction索引 = 原始索引 - 1
-        # 但更安全的做法是：通过node_heads的列名映射
-        if 'node_names' in data.files:
-            all_node_names = [str(n) for n in data['node_names'].tolist()]
-            # 排除水库后的Junction名称列表
-            junction_names = [n for n in all_node_names if n != '1']
-            monitor_node_indices = []
-            for mn in monitor_node_names:
-                if mn in junction_names:
-                    monitor_node_indices.append(junction_names.index(mn))
-                else:
-                    monitor_node_indices.append(int(mn) - 2)
-        else:
-            # 回退：假设节点按数字顺序排列，水库'1'在第0位
+        from src.simulation.result_ordering import get_pinn_node_names
+        pinn_node_names = get_pinn_node_names()
+        monitor_node_indices = [
+            pinn_node_names.index(mn) for mn in monitor_node_names if mn in pinn_node_names
+        ]
+        if not monitor_node_indices:
             monitor_node_indices = [int(name) - 2 for name in monitor_node_names]
 
         inputs = self._construct_inputs(

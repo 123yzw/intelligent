@@ -59,7 +59,7 @@ class PINNInference:
         self._norm_loaded = False
         return False
 
-    def load_model(self, model_name='pretrain_best', norm_path=None):
+    def load_model(self, model_name='pretrain_best', norm_path=None, use_onnx=None):
         """加载训练好的模型及对应归一化参数"""
         self.model = self.model_manager.load_model(self.model, model_name)
         self.model.eval()
@@ -70,6 +70,13 @@ class PINNInference:
                 "推理结果将为归一化空间数值，无法与 WNTR 物理量直接对比。"
                 "请运行样本预处理并保存 norm_params.npz，或重新训练并保存模型。"
             )
+        if use_onnx is None:
+            use_onnx = self.config.get('inference', {}).get('onnx_acceleration', False)
+        if use_onnx:
+            onnx_name = model_name if os.path.exists(
+                os.path.join(self.model_manager.models_dir, f'{model_name}.onnx')
+            ) else 'pinn_model'
+            self.load_onnx_model(onnx_name)
         return self.model
 
     def normalize_input(self, input_vector):
@@ -230,8 +237,42 @@ class PINNInference:
         ])
         return input_vector
 
+    def get_monitor_indices(self):
+        """获取监测节点在65维输出中的索引"""
+        monitor_names = self.config['network'].get('monitor_nodes', ['2', '5', '10', '15', '20', '30'])
+        return [int(name) - 2 for name in monitor_names]
+
     def get_monitor_heads(self, node_heads):
         """从65维节点总水头中提取6个监测节点水头（物理单位）"""
-        monitor_names = self.config['network'].get('monitor_nodes', ['2', '5', '10', '15', '20', '30'])
-        indices = [int(name) - 2 for name in monitor_names]
-        return node_heads[indices]
+        indices = self.get_monitor_indices()
+        return np.asarray(node_heads)[indices]
+
+    def benchmark_single(self, input_vector=None, n_warmup=5, n_repeat=100, use_onnx=False):
+        """
+        单工况推理性能基准测试
+        返回平均/最大耗时(ms)及是否满足≤10ms要求
+        """
+        if input_vector is None:
+            input_vector = np.zeros(self.config['pinn']['input_dim'], dtype=np.float32)
+            input_vector[130] = 100.0
+            input_vector[131] = 1.0
+
+        predict_fn = self.predict_with_onnx if use_onnx and self.onnx_session else self.predict_single
+        for _ in range(n_warmup):
+            predict_fn(input_vector, physical_units=True)
+
+        times = []
+        for _ in range(n_repeat):
+            result = predict_fn(input_vector, physical_units=True)
+            times.append(result['inference_time_ms'])
+
+        times = np.asarray(times, dtype=np.float64)
+        max_ms = float(self.config.get('inference', {}).get('max_inference_time_ms', 10))
+        return {
+            'mean_ms': float(np.mean(times)),
+            'p95_ms': float(np.percentile(times, 95)),
+            'max_ms': float(np.max(times)),
+            'min_ms': float(np.min(times)),
+            'pass_10ms': bool(np.mean(times) <= max_ms),
+            'backend': 'onnx' if use_onnx and self.onnx_session else 'pytorch',
+        }

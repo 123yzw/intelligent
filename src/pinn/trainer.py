@@ -229,6 +229,96 @@ class PINNTrainer:
             and acc.get('flow_r2', 0.0) >= t['r2']
         )
 
+    def _flow_metric_score(self, acc):
+        if not acc.get('used_physical_denorm'):
+            return float('inf')
+        pt = self.config['training']['pretrain']
+        w_n = float(pt.get('flow_score_normal_weight', 0.35))
+        w_f = float(pt.get('flow_score_fault_weight', 0.65))
+        nm = acc.get('normal_metrics') or {}
+        fm = acc.get('fault_metrics') or {}
+        nf = nm.get('flow_rmse_Ls', acc.get('flow_rmse_Ls', float('inf')))
+        ff = fm.get('flow_rmse_Ls', acc.get('flow_rmse_Ls', float('inf')))
+        return w_n * float(nf) + w_f * float(ff)
+
+    def _build_pretrain_optimizer(self, pt_config, flow_boost=False, lr=None):
+        base_lr = float(lr if lr is not None else pt_config['learning_rate'])
+        backbone, head, flow = self.model.get_pretrain_param_groups()
+        if flow_boost:
+            scales = pt_config.get('flow_boost_lr_scales', {'backbone': 0.15, 'head': 0.4, 'flow': 3.0})
+        else:
+            scales = pt_config.get('pretrain_lr_scales', {'backbone': 1.0, 'head': 1.0, 'flow': 1.5})
+        groups = []
+        if backbone:
+            groups.append({'params': backbone, 'lr': base_lr * float(scales.get('backbone', 1.0))})
+        if head:
+            groups.append({'params': head, 'lr': base_lr * float(scales.get('head', 1.0))})
+        if flow:
+            groups.append({'params': flow, 'lr': base_lr * float(scales.get('flow', 1.0))})
+        return optim.Adam(groups, lr=base_lr, betas=(0.9, 0.999), weight_decay=pt_config['weight_decay'])
+
+    def _init_ema_teacher(self, decay=0.995):
+        import copy
+        self._ema_teacher = copy.deepcopy(self.model)
+        self._ema_teacher.to(self.device)
+        for p in self._ema_teacher.parameters():
+            p.requires_grad = False
+        self._ema_teacher.eval()
+        self._ema_decay = float(decay)
+
+    def _update_ema_teacher(self):
+        teacher = getattr(self, '_ema_teacher', None)
+        if teacher is None:
+            return
+        d = getattr(self, '_ema_decay', 0.995)
+        with torch.no_grad():
+            for ema_p, model_p in zip(teacher.parameters(), self.model.parameters()):
+                ema_p.data.mul_(d).add_(model_p.data, alpha=1.0 - d)
+
+    def _safe_load_optimizer_scheduler(self, optimizer, scheduler, ckpt):
+        if ckpt is None:
+            return
+        if 'optimizer_state_dict' in ckpt:
+            try:
+                ckpt_groups = ckpt['optimizer_state_dict'].get('param_groups', [])
+                if len(ckpt_groups) != len(optimizer.param_groups):
+                    raise ValueError('param_groups count mismatch')
+                for cg, og in zip(ckpt_groups, optimizer.param_groups):
+                    if len(cg.get('params', [])) != len(og.get('params', [])):
+                        raise ValueError('trainable param count mismatch')
+                optimizer.load_state_dict(ckpt['optimizer_state_dict'])
+            except (ValueError, KeyError) as e:
+                print(f'  [WARN] 优化器状态未恢复: {e}')
+        if scheduler is not None and 'scheduler_state_dict' in ckpt:
+            try:
+                scheduler.load_state_dict(ckpt['scheduler_state_dict'])
+            except Exception as e:
+                print(f'  [WARN] 调度器状态未恢复: {e}')
+
+    def _activate_flow_boost(self, pt_config, acc):
+        self._init_ema_teacher(float(pt_config.get('head_ema_decay', 0.995)))
+        self.loss_fn.set_head_teacher(self._ema_teacher)
+        self.loss_fn.set_flow_boost(
+            True,
+            alpha_flow_scale=float(pt_config.get('flow_boost_alpha_flow_scale', 2.0)),
+            head_guard_weight=float(pt_config.get('flow_boost_head_guard_weight', 0.5)),
+        )
+        pde_scale = float(pt_config.get('flow_boost_lambda_pde_scale', 0.15))
+        self.loss_fn.set_loss_weight_scales(lambda_pde_scale=pde_scale, lambda_bc_scale=pde_scale)
+        lr = float(pt_config.get('flow_boost_learning_rate', pt_config['learning_rate'] * 0.5))
+        optimizer = self._build_pretrain_optimizer(pt_config, flow_boost=True, lr=lr)
+        scheduler = optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=pt_config['cosine_decay_period'],
+            eta_min=lr * pt_config['cosine_decay_factor'],
+        )
+        print(
+            f'  [FLOW-BOOST] Head RMSE={acc.get("head_rmse", 0):.4f}m, '
+            f'alpha_flow x{pt_config.get("flow_boost_alpha_flow_scale", 2.0)}, '
+            f'head_guard={pt_config.get("flow_boost_head_guard_weight", 0.5)}, lr={lr:.2e}'
+        )
+        return optimizer, scheduler
+
     def _finetune_converged(self, acc):
         """是否达到微调验收指标"""
         t = self._get_finetune_targets()
@@ -336,13 +426,11 @@ class PINNTrainer:
             val_loader = DataLoader(val_ds, batch_size=pt_config['batch_size'],
                                     shuffle=False, num_workers=0)
 
-        # ── 优化器：Adam (β1=0.9, β2=999)，L2权重衰减1e-5 ──
-        optimizer = optim.Adam(
-            self.model.parameters(),
-            lr=pt_config['learning_rate'],
-            betas=(0.9, 0.999),
-            weight_decay=pt_config['weight_decay']
-        )
+        self._ema_teacher = None
+        flow_boost_active = False
+        best_flow_score = float('inf')
+
+        optimizer = self._build_pretrain_optimizer(pt_config, flow_boost=False)
 
         # ── 学习率调度：余弦退火（每5000轮衰减为0.5倍）──
         # 需求：初始lr=1e-4，每5000轮衰减为0.5倍
@@ -372,11 +460,45 @@ class PINNTrainer:
             ckpt = self.load_checkpoint('pretrain')
             if ckpt is not None:
                 self.model.load_state_dict(ckpt['model_state_dict'])
-                if 'optimizer_state_dict' in ckpt:
-                    optimizer.load_state_dict(ckpt['optimizer_state_dict'])
-                if 'scheduler_state_dict' in ckpt:
-                    scheduler.load_state_dict(ckpt['scheduler_state_dict'])
                 start_epoch = ckpt['epoch'] + 1
+                flow_boost_active = bool(ckpt.get('flow_boost_active', False))
+                best_flow_score = ckpt.get('best_flow_score', float('inf'))
+                if flow_boost_active:
+                    lr = float(pt_config.get('flow_boost_learning_rate', pt_config['learning_rate'] * 0.5))
+                    optimizer = self._build_pretrain_optimizer(pt_config, flow_boost=True, lr=lr)
+                    scheduler = optim.lr_scheduler.CosineAnnealingLR(
+                        optimizer,
+                        T_max=pt_config['cosine_decay_period'],
+                        eta_min=lr * pt_config['cosine_decay_factor'],
+                    )
+                    self._init_ema_teacher(float(pt_config.get('head_ema_decay', 0.995)))
+                    self._ema_teacher.load_state_dict(self.model.state_dict())
+                    self.loss_fn.set_head_teacher(self._ema_teacher)
+                    self.loss_fn.set_flow_boost(
+                        True,
+                        alpha_flow_scale=float(pt_config.get('flow_boost_alpha_flow_scale', 2.0)),
+                        head_guard_weight=float(pt_config.get('flow_boost_head_guard_weight', 0.5)),
+                    )
+                    pde_scale = float(pt_config.get('flow_boost_lambda_pde_scale', 0.15))
+                    self.loss_fn.set_loss_weight_scales(lambda_pde_scale=pde_scale, lambda_bc_scale=pde_scale)
+                else:
+                    optimizer = self._build_pretrain_optimizer(pt_config, flow_boost=False)
+                    scheduler = optim.lr_scheduler.CosineAnnealingLR(
+                        optimizer,
+                        T_max=pt_config['cosine_decay_period'],
+                        eta_min=pt_config['learning_rate'] * pt_config['cosine_decay_factor'],
+                    )
+                self._safe_load_optimizer_scheduler(optimizer, scheduler, ckpt)
+                if (not flow_boost_active
+                        and pt_config.get('balanced_flow_enabled', True)
+                        and pt_config.get('flow_boost_force_if_head_ready', True)):
+                    acc_boot = self._compute_pretrain_accuracy(acc_loader)
+                    trigger_m = float(pt_config.get('flow_boost_trigger_head_rmse_m', 0.35))
+                    if (acc_boot.get('used_physical_denorm')
+                            and acc_boot.get('head_rmse', 999) <= trigger_m):
+                        optimizer, scheduler = self._activate_flow_boost(pt_config, acc_boot)
+                        flow_boost_active = True
+                        best_flow_score = float('inf')
                 # 从checkpoint恢复best_eval_loss，但需验证有效性
                 ckpt_best = ckpt.get('best_eval_loss', float('inf'))
                 if ckpt_best <= 0 or ckpt_best == float('inf'):
@@ -405,7 +527,13 @@ class PINNTrainer:
         print(f"  损失权重: λ_data={pt_config['lambda_data']}, λ_pde={pt_config['lambda_pde']}, "
               f"λ_bc={pt_config['lambda_bc']} | α_head={pinn_cfg.get('alpha_head', 1)}, "
               f"α_flow={pinn_cfg.get('alpha_flow', 1)}, Huber流量={pinn_cfg.get('use_huber_flow_loss', False)}, "
+              f"log物理流量={pinn_cfg.get('use_flow_log_physical_loss', False)}, "
               f"物理流量损失={pinn_cfg.get('use_physical_flow_loss', False)}")
+        if pt_config.get('balanced_flow_enabled', True):
+            print(
+                f'  平衡流量: epoch>={pt_config.get("flow_boost_min_epoch", 5000)} 且 '
+                f'Head<={pt_config.get("flow_boost_trigger_head_rmse_m", 0.35)}m 时强化流量'
+            )
         tgt = self._get_pretrain_targets()
         print(f"  验收目标：水头RMSE≤{tgt['head_rmse_m']}m, 流量RMSE≤{tgt['flow_rmse_Ls']}L/s, R²≥{tgt['r2']}")
         print(f"  断点续训：{'是' if resume and start_epoch > 0 else '否'}")
@@ -421,6 +549,11 @@ class PINNTrainer:
 
         original_handler = signal.signal(signal.SIGINT, _signal_handler)
         reset_stale_best = getattr(self, '_reset_stale_best_eval_on_resume', False)
+        flow_metric_interval = int(pt_config.get('flow_metric_eval_interval', metric_interval))
+
+        def _pretrain_ckpt_extra():
+            return {'flow_boost_active': flow_boost_active, 'best_flow_score': best_flow_score}
+
         for epoch in range(start_epoch, pt_config['epochs']):
             self.loss_fn.set_train_epoch(epoch)
             self.model.train()
@@ -456,6 +589,8 @@ class PINNTrainer:
                 epoch_metrics[key] /= max(num_batches, 1)
 
             scheduler.step()
+            if flow_boost_active:
+                self._update_ema_teacher()
 
             # ── 评估集评估（优先验证集）──
             if val_loader is not None:
@@ -515,10 +650,46 @@ class PINNTrainer:
             else:
                 patience_counter += 1
 
+            if (pt_config.get('balanced_flow_enabled', True)
+                    and not flow_boost_active
+                    and (epoch + 1) >= int(pt_config.get('flow_boost_min_epoch', 5000))
+                    and (epoch + 1) % 200 == 0):
+                acc_trigger = self._compute_pretrain_accuracy(acc_loader)
+                trigger_m = float(pt_config.get('flow_boost_trigger_head_rmse_m', 0.35))
+                if (acc_trigger.get('used_physical_denorm')
+                        and acc_trigger.get('head_rmse', 999) <= trigger_m):
+                    optimizer, scheduler = self._activate_flow_boost(pt_config, acc_trigger)
+                    flow_boost_active = True
+                    best_flow_score = float('inf')
+
+            if (pt_config.get('save_best_flow_model', False)
+                    and (epoch + 1) % flow_metric_interval == 0):
+                flow_acc = self._compute_pretrain_accuracy(acc_loader)
+                flow_score = self._flow_metric_score(flow_acc)
+                if flow_score < best_flow_score:
+                    best_flow_score = flow_score
+                    norm_params = self._get_norm_params_dict(train_dataset)
+                    self.model_manager.save_model(
+                        self.model, 'pretrain_best_flow',
+                        epoch=epoch, val_loss=eval_loss,
+                        metrics={
+                            'flow_score': flow_score,
+                            'flow_rmse_Ls': flow_acc.get('flow_rmse_Ls'),
+                            'head_rmse_m': flow_acc.get('head_rmse'),
+                        },
+                        norm_params=norm_params,
+                    )
+                    print(
+                        f'  [FLOW-BEST] epoch {epoch + 1}: score={flow_score:.4f} L/s, '
+                        f'Flow={flow_acc.get("flow_rmse_Ls", 0):.4f}, '
+                        f'Head={flow_acc.get("head_rmse", 0):.4f}m'
+                    )
+
             # ── 定期打印训练进度 ──
             if (epoch + 1) % metric_interval == 0:
                 elapsed = time.time() - start_time
-                print(f"Epoch {epoch+1}/{pt_config['epochs']} | "
+                phase = '流量强化' if flow_boost_active else '联合'
+                print(f"Epoch {epoch+1}/{pt_config['epochs']} [{phase}] | "
                       f"Train: {avg_loss:.6f} | {eval_split_name.capitalize()}: {eval_loss:.6f} | "
                       f"Data: {epoch_metrics['data']:.4f} | PDE: {epoch_metrics['physics']:.4f} | "
                       f"BC: {epoch_metrics['bc']:.4f} | "
@@ -542,20 +713,26 @@ class PINNTrainer:
             # ── 早停：验证集损失连续 early_stop_patience 轮无下降则终止 ──
             if patience_counter >= pt_config['early_stop_patience']:
                 print(f"早停触发：{eval_split_name}损失连续{pt_config['early_stop_patience']}轮无下降")
-                self.save_checkpoint('pretrain', epoch, optimizer, scheduler,
-                                     best_eval_loss, patience_counter)
+                self.save_checkpoint(
+                    'pretrain', epoch, optimizer, scheduler,
+                    best_eval_loss, patience_counter, extra_state=_pretrain_ckpt_extra(),
+                )
                 break
 
             if _interrupted:
                 print(f"训练被中断，保存checkpoint并退出...")
-                self.save_checkpoint('pretrain', epoch, optimizer, scheduler,
-                                     best_eval_loss, patience_counter)
+                self.save_checkpoint(
+                    'pretrain', epoch, optimizer, scheduler,
+                    best_eval_loss, patience_counter, extra_state=_pretrain_ckpt_extra(),
+                )
                 break
 
             # ── 定期保存checkpoint（每200轮）──
             if (epoch + 1) % 200 == 0:
-                self.save_checkpoint('pretrain', epoch, optimizer, scheduler,
-                                     best_eval_loss, patience_counter)
+                self.save_checkpoint(
+                    'pretrain', epoch, optimizer, scheduler,
+                    best_eval_loss, patience_counter, extra_state=_pretrain_ckpt_extra(),
+                )
 
             last_epoch = epoch
 
@@ -564,6 +741,8 @@ class PINNTrainer:
         # ── 加载最佳模型（若已保存）──
         if self.model_manager.get_latest_version('pretrain_best') is not None:
             self.model = self.model_manager.load_model(self.model, 'pretrain_best')
+        if self.model_manager.get_latest_version('pretrain_best_flow') is not None:
+            print('  提示: 流量最优权重见 pretrain_best_flow，漏损推理可优先加载')
 
         self.persist_norm_params()
 
@@ -1479,7 +1658,7 @@ class PINNTrainer:
     # ══════════════════════════════════════════════════════════════
 
     def save_checkpoint(self, stage, epoch, optimizer, scheduler,
-                        best_eval_loss, patience_counter):
+                        best_eval_loss, patience_counter, extra_state=None):
         """
         保存训练断点checkpoint
 
@@ -1516,6 +1695,8 @@ class PINNTrainer:
             ckpt['optimizer_state_dict'] = optimizer.state_dict()
         if scheduler is not None:
             ckpt['scheduler_state_dict'] = scheduler.state_dict()
+        if extra_state:
+            ckpt.update(extra_state)
 
         torch.save(ckpt, ckpt_path)
         print(f"  Checkpoint已保存: {ckpt_path} (epoch={epoch})")

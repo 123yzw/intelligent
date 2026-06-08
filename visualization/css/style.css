@@ -81,6 +81,7 @@ body {
     display: flex;
     flex: 1;
     overflow: hidden;
+    min-height: 0;
 }
 
 #control-panel {
@@ -160,61 +161,66 @@ button {
     transition: all 0.2s;
 }
 
-.btn-primary {
-    background: var(--accent-blue);
-    color: white;
-}
-
-.btn-primary:hover {
-    background: #1976d2;
-}
-
-.btn-warning {
-    background: var(--accent-yellow);
-    color: #333;
-}
-
-.btn-warning:hover {
-    background: #ffb300;
-}
-
-.btn-danger {
-    background: var(--accent-red);
-    color: white;
-}
-
-.btn-danger:hover {
-    background: #d32f2f;
-}
-
+.btn-primary { background: var(--accent-blue); color: white; }
+.btn-primary:hover { background: #1976d2; }
+.btn-warning { background: var(--accent-yellow); color: #333; }
+.btn-warning:hover { background: #ffb300; }
+.btn-danger { background: var(--accent-red); color: white; }
+.btn-danger:hover { background: #d32f2f; }
 .btn-secondary {
     background: var(--bg-secondary);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
 }
+.btn-secondary:hover { background: var(--border-color); }
 
-.btn-secondary:hover {
-    background: var(--border-color);
+.view-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
 }
 
-.toggle-group {
-    margin-bottom: 6px;
+.btn-view {
+    width: 100%;
+    padding: 6px;
+    margin: 0;
+    font-size: 11px;
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
 }
 
+.btn-view:hover {
+    color: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+}
+
+.toggle-group { margin-bottom: 6px; }
 .toggle-group label {
     font-size: 12px;
     color: var(--text-secondary);
     cursor: pointer;
 }
-
-.toggle-group input[type="checkbox"] {
-    margin-right: 6px;
-}
+.toggle-group input[type="checkbox"] { margin-right: 6px; }
 
 #scene-container {
     flex: 1;
     position: relative;
     background: var(--bg-primary);
+    min-width: 0;
+}
+
+#scene-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: rgba(15, 32, 64, 0.8);
+    padding: 4px 12px;
+    border-radius: 12px;
+    pointer-events: none;
 }
 
 .tooltip {
@@ -244,31 +250,29 @@ button {
     margin: 2px 0;
 }
 
-.tooltip .tt-label {
-    color: var(--text-secondary);
-}
-
-.tooltip .tt-value {
-    color: var(--text-primary);
-    font-weight: 500;
-}
+.tooltip .tt-label { color: var(--text-secondary); }
+.tooltip .tt-value { color: var(--text-primary); font-weight: 500; }
 
 #data-panel {
     display: flex;
     background: var(--bg-secondary);
     border-top: 1px solid var(--border-color);
-    padding: 8px 16px;
-    height: 120px;
+    padding: 8px 12px;
+    height: 160px;
     flex-shrink: 0;
+    overflow: hidden;
 }
 
 .data-section {
-    flex: 1;
+    flex: 0 0 auto;
     padding: 0 12px;
     border-right: 1px solid var(--border-color);
+    min-width: 200px;
 }
 
-.data-section:last-child {
+.data-section.charts-section {
+    flex: 1;
+    min-width: 360px;
     border-right: none;
 }
 
@@ -283,39 +287,67 @@ button {
 .data-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px 16px;
+    gap: 4px 12px;
 }
 
 .data-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
 }
 
 .data-label {
     font-size: 11px;
     color: var(--text-secondary);
+    white-space: nowrap;
 }
 
 .data-value {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--accent-cyan);
+    text-align: right;
 }
 
-.data-value.warning {
-    color: var(--accent-yellow);
+.data-value.warning { color: var(--accent-yellow); }
+.data-value.danger { color: var(--accent-red); }
+
+.charts-row {
+    display: flex;
+    gap: 8px;
+    height: calc(100% - 20px);
 }
 
-.data-value.danger {
-    color: var(--accent-red);
+.chart-box {
+    flex: 1;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+    min-height: 100px;
 }
 
-@keyframes pulse-red {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
+.chart-box canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
-.leak-alert {
-    animation: pulse-red 1s infinite;
+@media (min-width: 1920px) {
+    #data-panel { height: 180px; }
+    #control-panel { width: 300px; }
+}
+
+@media (max-width: 1280px) {
+    #data-panel {
+        height: 200px;
+        flex-wrap: wrap;
+        overflow-y: auto;
+    }
+    .data-section.charts-section {
+        flex: 1 1 100%;
+        border-top: 1px solid var(--border-color);
+        padding-top: 8px;
+    }
 }
